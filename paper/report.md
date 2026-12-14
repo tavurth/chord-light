@@ -412,7 +412,7 @@ In the original comparison build, walls blocked moving lights outside the doorwa
 
 ## Four versions of the same draw
 
-**Original** is the build without ball shadows (`944381f`). **First shadows** adds them (`623dbb7`). **Current on** also culls distant floor contact terms, fits segment grids to the balls and bounds statue marches more tightly. **Current off** disables the shadow calculation in that shader while retaining mask construction and upload. Only the last two columns isolate the cost of shading with those masks.
+**Original** is the build without ball shadows (`944381f`). **First shadows** adds them (`623dbb7`). **Current on** ([`1dee704`](https://github.com/tavurth/chord-light/commit/1dee704c79f89642abe28102cbbe63000d014f69be2b75920f0315e4ac15d59f)) also culls distant floor contact terms, fits segment grids to the balls and bounds statue marches more tightly. **Current off** disables the shadow calculation in that shader while retaining mask construction and upload. Only the last two columns isolate the cost of shading with those masks.
 
 {{shadows}}
 
