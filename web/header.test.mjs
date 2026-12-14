@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const read = name => readFileSync(new URL('../docs/' + name, import.meta.url));
 const html = read('index.html').toString();
 const noop = () => {};
-function setup(mode) {
+function setup(mode,{touch=false,dpr=1}={}) {
   const elements = {};
   for (const [tag,id] of html.matchAll(/<[^>]+ id="([^"]+)"[^>]*>/g)) {
     assert.ok(!elements[id], 'duplicate id ' + id);
@@ -67,8 +67,11 @@ function setup(mode) {
     }
   };
   runInNewContext(read('arena.js').toString(), {
-    window:{isSecureContext:true,WebAssembly,devicePixelRatio:1,addEventListener:noop,
-      matchMedia:() => ({matches:mode === 'reduced',addEventListener:noop})},
+    window:{isSecureContext:true,WebAssembly,devicePixelRatio:dpr,addEventListener:noop,
+      matchMedia:query => ({
+        matches:query === '(pointer: coarse) and (hover: none)' ? touch : mode === 'reduced',
+        addEventListener:noop
+      })},
     location:{protocol:mode === 'local' ? 'file:' : 'https:'},
     document,
     navigator:{gpu:mode === 'unsupported' ? null : gpu},
@@ -115,13 +118,54 @@ denied.elements.court.onpointerup(drag);
 denied.tick(30);
 assert.notEqual(denied.frame[4],0);
 
-const state = setup('supported');
+// Only the drawing buffer is scaled. Panel input stays in CSS pixels.
+const mobile = setup('supported',{touch:true,dpr:3});
+const {court:phone,depth:bounces} = mobile.elements;
+phone.clientWidth = 390;
+phone.clientHeight = 700;
+await mobile.visible(true);
+mobile.tick(1);
+assert.deepEqual([phone.width,phone.height],[585,1050]);
+assert.deepEqual([...mobile.frame.slice(-4,-2)],[585,1050]);
+assert.equal(mobile.frame[14],24);
+assert.equal(bounces.valueAsNumber,4);
+const tap = {pointerType:'touch',pointerId:1,button:0};
+await mobile.elements.launch.onclick(tap);
+mobile.elements.settings.onclick(tap);
+const end = {...tap,clientX:195+176*390/768,clientY:350+250*390/768};
+phone.onpointerdown(end);
+phone.onpointerup(end);
+mobile.elements.settings.onclick(tap);
+bounces.value = '64';
+bounces.oninput();
+mobile.tick(20);
+assert.equal(mobile.frame[14],256);
+assert.equal(mobile.frame[22],64);
+mobile.elements['close-game'].onclick();
+phone.clientWidth = 700;
+phone.clientHeight = 390;
+await mobile.elements.launch.onclick(tap);
+mobile.tick(40);
+assert.deepEqual([phone.width,phone.height],[1050,585]);
+assert.equal(mobile.frame[14],256);
+assert.equal(mobile.frame[22],64);
+
+const lowDpr = setup('reduced',{touch:true,dpr:1});
+await lowDpr.visible(true);
+await lowDpr.elements.launch.onclick(tap);
+lowDpr.tick(1);
+assert.equal(lowDpr.elements.court.width,1024);
+assert.equal(lowDpr.frame[14],24);
+assert.equal(lowDpr.frame[22],4);
+
+const state = setup('supported',{dpr:2});
 const {launch,fallback,court,cover,settings,depth,cadence} = state.elements;
 assert.equal(state.requests,0);
 await state.visible(true);
 assert.ok(!cover.hidden && state.elements.player.inert && !state.elements.motion.hidden);
 state.tick(1);
 assert.equal(state.frame[14],96);
+assert.deepEqual([court.width,court.height],[2048,1536]);
 assert.ok(!state.document.pointerLockElement);
 state.elements.motion.onclick();
 assert.equal(state.tick,null);
@@ -173,4 +217,4 @@ state.lose('simulated device loss');
 await new Promise(resolve => setImmediate(resolve));
 assert.ok(!fallback.hidden && !cover.hidden && state.elements.player.hidden);
 assert.ok(!state.document.pointerLockElement);
-console.log('Header preview, pointer lock, drag, fallbacks, frame pacing, sliders, pause and device loss passed');
+console.log('Header preview, mobile defaults and scaling, pointer lock, drag, fallbacks, frame pacing, sliders, pause and device loss passed');

@@ -33,6 +33,13 @@
     if (!response.ok) throw new Error('Missing arena.wasm');
     const {instance} = await WebAssembly.instantiate(await response.arrayBuffer());
     const g = instance.exports;
+    // Choose once for both preview and play. Rotating or resuming keeps user settings.
+    const touch = window.matchMedia('(pointer: coarse) and (hover: none)').matches;
+    const pixelRatioCap = touch ? 1.5 : Infinity;
+    if (touch) {
+      g.set_balls(24);
+      g.set_bounces(4);
+    }
     const bytes = (ptr, len) => new Uint8Array(g.memory.buffer, ptr, len);
     const source = new TextDecoder().decode(bytes(g.shader(), g.shader_len()));
     const context = canvas.getContext('webgpu');
@@ -58,7 +65,8 @@
     game = g;
     render = dt => {
       const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
-      const scale = Math.min(window.devicePixelRatio, device.limits.maxTextureDimension2D / Math.max(w,h));
+      const scale = Math.min(window.devicePixelRatio, pixelRatioCap,
+        device.limits.maxTextureDimension2D / Math.max(w,h));
       const width = Math.max(1,Math.round(w*scale)), height = Math.max(1,Math.round(h*scale));
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;

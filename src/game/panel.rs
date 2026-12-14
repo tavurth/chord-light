@@ -48,7 +48,7 @@ impl Game {
         self.ticks = 0;
     }
 
-    fn count(&mut self, n: usize) {
+    pub(crate) fn set_balls(&mut self, n: usize) {
         arena::resize(&mut self.balls, n, self.player.eye, self.seed);
     }
 
@@ -59,7 +59,7 @@ impl Game {
             KeyCode::ArrowLeft | KeyCode::ArrowRight => {
                 let delta = if key == KeyCode::ArrowLeft { -1 } else { 1 };
                 match self.panel.selected {
-                    Slider::Balls => self.count(self.balls.len().saturating_add_signed(delta)),
+                    Slider::Balls => self.set_balls(self.balls.len().saturating_add_signed(delta)),
                     Slider::Bounces => self.set_bounces(self.bounces.saturating_add_signed(delta as i32)),
                 }
             }
@@ -77,7 +77,7 @@ impl Game {
     fn slide(&mut self) {
         let t = ((self.panel.cursor.x - 208.) / 352.).clamp(0., 1.);
         match self.panel.dragging {
-            Some(Slider::Balls) => self.count(MIN + (t * (MAX - MIN) as f32).round() as usize),
+            Some(Slider::Balls) => self.set_balls(MIN + (t * (MAX - MIN) as f32).round() as usize),
             Some(Slider::Bounces) => self.set_bounces(1 + (t * (MAX_BOUNCES - 1) as f32).round() as u32),
             None => {}
         }

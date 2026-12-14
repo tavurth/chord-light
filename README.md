@@ -38,8 +38,11 @@ From this directory, use `python3 -m http.server 8000 --bind 127.0.0.1 --directo
 open [localhost](http://127.0.0.1:8000/) and choose **Play arena**.
 Play captures the mouse where supported. Move to aim, click to kick and
 press Esc to release the mouse. Drag and tap also work without capture.
-The arena starts with 96 balls and six bounces. Move the
-live slider between 1 and 64, or open **Settings** to change the ball count.
+Touch devices with a coarse primary pointer and no hover start with 24 balls
+and four bounces. The canvas renders at up to 1.5 pixels per CSS pixel on
+these devices. Other browsers use the display pixel ratio and start with
+96 balls and six bounces. The live slider allows 1 to 64 bounces, and
+**Settings** allows 3 to 256 balls on either profile.
 Keyboard input applies while the canvas is focused. The browser reports
 frame intervals measured with requestAnimationFrame. They include display
 pacing and can differ from the native offscreen times in the paper.
@@ -620,7 +623,7 @@ The Bounces slider sets the mirror limit for camera rays from 1 to 64
 two mirror reflections. Each reflection absorbs some light. A path that
 reaches its limit ends with an estimate of the remaining sky light.
 
-The [arena](src/game/arena.rs) starts with 96 balls. The Balls slider spans
+The desktop [arena](src/game/arena.rs) starts with 96 balls. The Balls slider spans
 3 to 256 slots including the three gold targets. Dragging preserves the
 score. Shuffling keeps the gold starting positions and resets the score.
 The starting layout has clear glass with refractive indices of 1.33,

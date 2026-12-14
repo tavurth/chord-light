@@ -58,6 +58,11 @@ pub fn draw(dt: f32, width: u32, height: u32) -> *const frame::Uniforms {
 }
 
 #[no_mangle]
+pub fn set_balls(count: usize) {
+    GAME.with_borrow_mut(|g| g.set_balls(count));
+}
+
+#[no_mangle]
 pub fn set_bounces(count: u32) {
     GAME.with_borrow_mut(|g| g.set_bounces(count));
 }
