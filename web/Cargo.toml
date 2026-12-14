@@ -12,6 +12,7 @@ test = false
 doctest = false
 
 [dependencies]
+rayloom = { path = "..", default-features = false }
 glam = "0.33"
 
 [profile.release]

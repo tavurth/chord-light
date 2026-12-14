@@ -70,6 +70,10 @@ with no external dependencies. For a sibling checkout use
 `[dependencies]`. The default `demo` feature enables the executable and
 examples. The `gpu` feature includes the demo.
 
+[`EndpointMasks`](src/endpoints.rs) builds one axis of the segment index.
+The CPU tree and the arena use its integer masks to reject unreachable
+objects. The arena uploads the same rows to the GPU.
+
 The caller traces rays and resolves receiver addresses. Three operations
 can then run without scene geometry.
 

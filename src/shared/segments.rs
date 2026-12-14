@@ -2,6 +2,7 @@
 //! an object ID, including holes left by removed objects. Rows are also the
 //! upload format for the arena. Off-grid coordinates saturate at either end.
 use glam::Vec3;
+use rayloom::EndpointMasks;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "segments/tree.rs"]
 mod tree;
@@ -12,7 +13,7 @@ pub(crate) const BINS: usize = 16;
 pub(crate) const ROWS: usize = 6 * BINS;
 
 pub(crate) struct Segments<const WORDS: usize> {
-    pub rows: [[u32; WORDS]; ROWS],
+    pub axes: [EndpointMasks<BINS, WORDS>; 3],
     pub centre: Vec3,
     pub half: Vec3,
     #[cfg(not(target_arch = "wasm32"))]
@@ -48,7 +49,7 @@ impl<const WORDS: usize> Segments<WORDS> {
     pub fn build(half: Vec3, objects: impl IntoIterator<Item = (usize, Vec3, Vec3)>) -> Self {
         assert!(half.is_finite() && half.min_element() > 0.);
         let scale = (BINS as f32 * 0.5) / half;
-        let mut rows = [[0u32; WORDS]; ROWS];
+        let mut axes = [EndpointMasks::default(); 3];
         for (id, centre, extent) in objects {
             debug_assert!(extent.min_element() >= 0.);
             // Round outwards across a bucket edge despite CPU/GPU rounding.
@@ -56,22 +57,14 @@ impl<const WORDS: usize> Segments<WORDS> {
             let lo = (centre - extent - pad) * scale;
             let hi = (centre + extent + pad) * scale;
             for axis in 0..3 {
-                let offset = axis * 2 * BINS;
-                rows[offset + bucket(lo[axis])][id / 32] |= 1 << (id % 32);
-                rows[offset + 2 * BINS - 1 - bucket(hi[axis])][id / 32] |= 1 << (id % 32);
+                axes[axis].record(bucket(lo[axis]), bucket(hi[axis]), id / 32, 1 << (id % 32));
             }
         }
-        // Each axis has two prefix scans. Reverse the upper endpoints so
-        // both scans grow in memory order. Equality retains touching bounds.
-        for row in rows.chunks_exact_mut(BINS) {
-            for j in 1..BINS {
-                for w in 0..WORDS {
-                    row[j][w] |= row[j - 1][w];
-                }
-            }
+        for axis in &mut axes {
+            axis.accumulate();
         }
         Self {
-            rows,
+            axes,
             centre: Vec3::ZERO,
             half,
             #[cfg(not(target_arch = "wasm32"))]
@@ -87,11 +80,9 @@ impl<const WORDS: usize> Segments<WORDS> {
         let hi = (a.max(b) - self.centre) * self.scale;
         let mut result = [u32::MAX; WORDS];
         for axis in 0..3 {
-            let offset = axis * 2 * BINS;
-            let left = &self.rows[offset + bucket(hi[axis])];
-            let right = &self.rows[offset + 2 * BINS - 1 - bucket(lo[axis])];
+            let mask = self.axes[axis].candidates(bucket(lo[axis]), bucket(hi[axis]));
             for w in 0..WORDS {
-                result[w] &= left[w] & right[w];
+                result[w] &= mask[w];
             }
         }
         result

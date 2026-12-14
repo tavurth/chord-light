@@ -94,7 +94,7 @@ impl Game {
             let grid = segments::Segments::<4>::fit(bounds);
             data[GRIDS + group * 2] = grid.centre.extend(0.).to_array();
             data[GRIDS + group * 2 + 1] = grid.half.extend(0.).to_array();
-            for (j, row) in grid.rows.iter().enumerate() {
+            for (j, row) in grid.axes.iter().flat_map(|a| a.rows()).enumerate() {
                 data[MASKS + j * (MAX / 128) + group] = row.map(f32::from_bits);
             }
         }

@@ -3,6 +3,8 @@
 #![forbid(unsafe_code)]
 
 pub mod diffuse;
+mod endpoints;
+pub use endpoints::EndpointMasks;
 
 use std::ops::{Add, Mul};
 

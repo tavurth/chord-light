@@ -3,14 +3,19 @@
 version = 4
 
 [[package]]
-name = "rayloom-web"
-version = "1.0.0"
-dependencies = [
- "glam",
-]
-
-[[package]]
 name = "glam"
 version = "0.33.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "37bfe73dc8ec21f54d181e5a60554327ec3f1c600c455a75ccbfc65d2106a6c4"
+
+[[package]]
+name = "rayloom"
+version = "1.0.0"
+
+[[package]]
+name = "rayloom-web"
+version = "1.0.0"
+dependencies = [
+ "glam",
+ "rayloom",
+]
