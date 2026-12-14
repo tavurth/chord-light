@@ -20,7 +20,7 @@
 Chordlight</a>
 <div>
 <a class="run" href="#reproducing-the-experiments">Run it</a>
-<a href="https://zenodo.org/records/25172852">Zenodo</a>
+<a href="https://zenodo.org/records/25172852">Zenodo v1.0.0</a>
 <a href="https://github.com/tavurth/chord-light">GitHub</a>
 <a class="download" href="chordlight.pdf" download><span>Paper </span>PDF ↓</a>
 </div>
@@ -110,7 +110,7 @@ Contents <span id="current-section"></span>
 <strong>William Harold Whitty</strong>
 <span>Independent researcher</span>
 <time datetime="2026-12-14">14 December 2026</time>
-<span>Revised edition</span>
+<span>Preprint v3.1</span>
 <a href="https://zenodo.org/records/25172852">Archived preprint v1.0.0 ↗</a>
 </div>
 <section id="abstract" class="level2">
@@ -148,8 +148,8 @@ Contents <span id="current-section"></span>
 </section>
 <section id="sharing-light" class="level3">
 <h3>Sharing light</h3>
-<p>Radiosity and irradiance caching reuse diffuse illumination (Goral et al., 1984, Ward et al., 1988). Greger et al. (1998) extend the query to points in space. Jarosz et al. (2008) cache radiance in participating media. Our field separates estimates by the number of interfaces a path may still cross. This lets a short path and a long path query the same point without sharing incompatible termination rules.</p>
-<p>Müller et al. (2021) train a radiance cache during rendering. Xing et al. (2024) combine wavelet caching with ray tracing. We freeze the field to compare estimators without updates to the stored lighting. For changing illumination, precomputed radiance transfer (Sloan et al., 2002) and translucent relighting (Wang et al., 2005) provide the basis for the response experiments.</p>
+<p>Radiosity and irradiance caching reuse diffuse illumination (Goral et al., 1984, Ward et al., 1988). Greger et al. (1998) extend the query to points in space. Jarosz et al. (2008) cache radiance in participating media. Stadlbauer et al. (2025) interpolate directional probes while marching rays for multiple viewers. We integrate a trilinear field along each covered interval and sample collisions in the gaps (Appendix F).</p>
+<p>Müller et al. (2021) train a cache during rendering. Xing et al. (2024) use wavelets. GSCache (Bauer et al., 2026) separates radiance by scattering order. Our probes store cumulative estimates indexed by the number of surface crossings still allowed. For relighting we use linear transfer (Sloan et al., 2002, Wang et al., 2005).</p>
 </section>
 <section id="scope-of-comparison" class="level3">
 <h3>Scope of comparison</h3>
@@ -325,14 +325,14 @@ Contents <span id="current-section"></span>
 </section>
 <section id="integrating-a-chord" class="level2">
 <h2>F. Integrating a chord</h2>
-<p>Within a voxel the extinction rate is constant. A trilinear field along a ray is at most cubic (Parker et al., 1998, Weiss and Westermann, 2021). With fractional distance <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>u</mi><annotation encoding="application/x-tex">u</annotation></semantics></math></span> and optical depth <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>,</span> the four moments below suffice to integrate the source. We compose intervals front to back (Max, 1995).</p>
+<p>Along a ray a trilinear field is at most cubic (Parker et al., 1998, Weiss and Westermann, 2021). For constant extinction, fractional distance <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>u</mi><annotation encoding="application/x-tex">u</annotation></semantics></math></span> and optical depth <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>,</span> we integrate four moments and compose intervals front to back (Max, 1995).</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>M</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msubsup><mo>∫</mo><mn>0</mn><mn>1</mn></msubsup><msup><mi>u</mi><mi>k</mi></msup><mi>x</mi><msup><mi>e</mi><mrow><mi>−</mi><mi>x</mi><mi>u</mi></mrow></msup><mspace width="0.167em"></mspace><mi>d</mi><mi>u</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>,</mo><mn>2</mn><mo>,</mo><mn>3</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">M_k(x)=\int_0^1 u^k x e^{-xu}\,du,\qquad k=0,1,2,3.</annotation></semantics></math></p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>S</mi><mn>1</mn></msub><mo>,</mo><msub><mi>T</mi><mn>1</mn></msub><mo stretchy="false" form="postfix">)</mo><mo>∘</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>S</mi><mn>2</mn></msub><mo>,</mo><msub><mi>T</mi><mn>2</mn></msub><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>S</mi><mn>1</mn></msub><mo>+</mo><msub><mi>T</mi><mn>1</mn></msub><msub><mi>S</mi><mn>2</mn></msub><mo>,</mo><mspace width="0.222em"></mspace><msub><mi>T</mi><mn>1</mn></msub><msub><mi>T</mi><mn>2</mn></msub><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">(S_1,T_1)\circ(S_2,T_2)=(S_1+T_1 S_2,\ T_1 T_2).</annotation></semantics></math></p>
-<p>Here <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math></span> is emitted or scattered RGB and <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math></span> is transmission. Gaps in probe coverage use stochastic collisions. Each active pixel may cache up to 48 transfers. Reuse requires matching faces, direction and interface count, with both endpoints within 1/16 of a voxel width. The cache expires after each pixel. Sharp changes in extinction can introduce error.</p>
+<p>Here <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math></span> is source RGB and <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math></span> is transmission. Ribardière et al. (2011) place new records in coverage gaps. We cache the partial integral before each gap and sample a fresh optical distance across gaps per ray. Each pixel caches up to 48 transfers. Faces, direction and interface count must match. Endpoints may differ by 1/16 voxel, risking error at sharp extinction changes.</p>
 <figure><div class="strip"><a href="figures/shells-transfer-strip.png"><img src="figures/shells-transfer-strip.png" width="2384" height="924" alt="Three estimators of volume lighting side by side" loading="lazy"></a></div><figcaption><b>Fig. 06</b> The same baked field drives three CPU estimators. The timings include the per-pixel cache where used. The shared bake took 461.28 ms.</figcaption></figure>
 <div class="dataset"><div class="table-label">Table 03</div><div class="table-title" id="transfer-title">Time and error for the procedural shells</div><div class="scroll"><table id="transfer" aria-labelledby="transfer-title"><thead><tr><th>Estimator</th><th>Render (ms)</th><th>Linear RMSE</th><th>Mean bias</th></tr></thead><tbody><tr><td>First scatter</td><td>1995.52</td><td>0.019326</td><td>+0.000054</td></tr><tr><td>Integration</td><td>7175.11</td><td>0.012715</td><td>-0.000230</td></tr><tr><td>Transfer reuse</td><td>5744.41</td><td>0.012706</td><td>-0.000256</td></tr></tbody></table></div><div class="downloads"><a href="transfer.csv" download>Download CSV ↓</a></div></div>
-<p>Times cover the full 768 × 768 procedural scene at 256 samples per pixel. Linear RGB RMSE compares 9,216 sampled pixels with an independent 8,192-sample reference. The ordinary 256-sample random walk scored 0.03120 on that subset. A finite reference still contains noise.</p>
-<p>De la Cruz Rodríguez and Piskunov (2013) integrate cubic sources in optical depth. Here the coefficients come from eight probes. For thin cells we evaluate the moments by a series through seventh order. This approximates the integral of an already interpolated field.</p>
+<p>We timed 768 × 768 renders at 256 samples per pixel. Linear RGB RMSE uses 9,216 pixels and an independent 8,192-sample reference with residual noise. A 256-sample random walk scored 0.03120.</p>
+<p>De la Cruz Rodríguez and Piskunov (2013) integrate cubic sources in optical depth. Here eight probes define the cubic. For thin cells we approximate the moments with a seventh-order series.</p>
 </section>
 <section id="what-survives-a-moving-camera" class="level2">
 <h2>G. What survives a moving camera</h2>
@@ -507,6 +507,7 @@ cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
 <h2>References</h2>
 <p>Akenine-Möller, T. (2001). <a href="https://doi.org/10.1080/10867651.2001.10487535">Fast 3D triangle-box overlap testing</a>. <em>Journal of Graphics Tools</em>, 6(1).</p>
 <p>Arvo, J. and Kirk, D. (1987). <a href="https://doi.org/10.1145/37402.37409">Fast ray tracing by ray classification</a>. <em>ACM SIGGRAPH Computer Graphics</em>, 21(4), 55–64.</p>
+<p>Bauer, D., Wu, Q., Gadirov, H. and Ma, K.-L. (2026). <a href="https://doi.org/10.1109/TVCG.2025.3634634">GSCache: Real-time radiance caching for volume path tracing using 3D Gaussian splatting</a>. <em>IEEE Transactions on Visualization and Computer Graphics</em>, 32(1), 901–911.</p>
 <p>Chan, C. Y. and Ioannidis, Y. E. (1998). <a href="https://doi.org/10.1145/276304.276336">Bitmap index design and evaluation</a>. <em>SIGMOD</em>.</p>
 <p>De la Cruz Rodríguez, J. and Piskunov, N. (2013). <a href="https://doi.org/10.1088/0004-637X/764/1/33">DELO-Bézier formal solutions of the polarized radiative transfer equation</a>. <em>The Astrophysical Journal</em>, 764(1), 33, §4.</p>
 <p>Deakin, L. J. and Knackstedt, M. A. (2020). <a href="https://doi.org/10.1007/s41095-019-0155-y">Efficient ray casting of volumetric images using distance maps for empty space skipping</a>. <em>Computational Visual Media</em>, 6, 53–63.</p>
@@ -533,7 +534,9 @@ cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
 <p>Novák, J., Georgiev, I., Hanika, J. and Jarosz, W. (2018). <a href="https://doi.org/10.1111/cgf.13383">Monte Carlo methods for volumetric light transport simulation</a>. <em>Computer Graphics Forum</em>, 37(2).</p>
 <p>Parker, S., Shirley, P., Livnat, Y., Hansen, C. and Sloan, P.-P. (1998). <a href="https://doi.org/10.1109/VISUAL.1998.745713">Interactive ray tracing for isosurface rendering</a>. <em>IEEE Visualization</em>.</p>
 <p>Prahl, S. A. (1995). <a href="https://omlc.org/~prahl/pubs/pdf/prahl95c.pdf">The adding–doubling method</a>. <em>Optical-Thermal Response of Laser-Irradiated Tissue</em>, ch. 5.</p>
+<p>Ribardière, M., Carré, S. and Bouatouch, K. (2011). <a href="https://doi.org/10.1007/s00371-011-0573-z">Adaptive records for volume irradiance caching</a>. <em>The Visual Computer</em>, 27(6–8).</p>
 <p>Sloan, P.-P., Kautz, J. and Snyder, J. (2002). <a href="https://www.microsoft.com/en-us/research/publication/precomputed-radiance-transfer-real-time-rendering-dynamic-low-frequency-lighting-environments/">Precomputed radiance transfer for real-time rendering in dynamic, low-frequency lighting environments</a>. <em>ACM Transactions on Graphics</em>, 21(3), 527–536.</p>
+<p>Stadlbauer, P., Tatzgern, W., Mueller, J. H., Winter, M., Stojanovic, R., Weinrauch, A. and Steinberger, M. (2025). <a href="https://doi.org/10.1111/cgf.70051">Adaptive multi-view radiance caching for heterogeneous participating media</a>. <em>Computer Graphics Forum</em>, 44(2), e70051.</p>
 <p>Wald, I., Woop, S., Benthin, C., Johnson, G. S. and Ernst, M. (2014). <a href="https://doi.org/10.1145/2601097.2601199">Embree: A kernel framework for efficient CPU ray tracing</a>. <em>ACM Transactions on Graphics</em>, 33(4).</p>
 <p>Wang, R., Tran, J. and Luebke, D. (2005). <a href="https://doi.org/10.1145/1073204.1073333">All-frequency interactive relighting of translucent objects with single and multiple scattering</a>. <em>ACM Transactions on Graphics</em>, 24(3).</p>
 <p>Ward, G. J., Rubinstein, F. M. and Clear, R. D. (1988). <a href="https://eta.lbl.gov/publications/ray-tracing-solution-diffuse">A ray tracing solution for diffuse interreflection</a>. <em>ACM SIGGRAPH Computer Graphics</em>, 22(4).</p>

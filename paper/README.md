@@ -1,6 +1,6 @@
 # Publishing Chordlight
 
-This is the revised working edition. The [archived preprint](https://zenodo.org/records/25172852)
+This is preprint v3.1. The [archived preprint](https://zenodo.org/records/25172852)
 and the v1.0.0 release retain the original experiments.
 
 The checked-in site is self-contained. Open [the page](../docs/index.html)

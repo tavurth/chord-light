@@ -181,7 +181,7 @@ def render(web):
         body = body.replace('<p><strong>Keywords</strong> · ', '<p class="keywords"><strong>Keywords</strong> ')
     else:
         body = body.replace("\n\\section{", "\n\\clearpage\n\\section{")
-        body = body.replace(r"\section{References}", r"\section{References}\small")
+        body = body.replace(r"\section{References}", r"\section{References}\small\setlength{\parskip}{5pt}\interlinepenalty=10000")
         body = body.replace(r"\begin{verbatim}", r"\begingroup\footnotesize\begin{verbatim}")
         body = body.replace(r"\end{verbatim}", r"\end{verbatim}\endgroup")
     template = (HERE / ("layout.html" if web else "layout.tex")).read_text(encoding="utf-8")

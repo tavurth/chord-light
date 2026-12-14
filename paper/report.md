@@ -40,9 +40,9 @@ Modern ray tracers commonly use bounding volume hierarchies (Meister et al., 202
 
 ## Sharing light
 
-Radiosity and irradiance caching reuse diffuse illumination (Goral et al., 1984, Ward et al., 1988). Greger et al. (1998) extend the query to points in space. Jarosz et al. (2008) cache radiance in participating media. Our field separates estimates by the number of interfaces a path may still cross. This lets a short path and a long path query the same point without sharing incompatible termination rules.
+Radiosity and irradiance caching reuse diffuse illumination (Goral et al., 1984, Ward et al., 1988). Greger et al. (1998) extend the query to points in space. Jarosz et al. (2008) cache radiance in participating media. Stadlbauer et al. (2025) interpolate directional probes while marching rays for multiple viewers. We integrate a trilinear field along each covered interval and sample collisions in the gaps (Appendix F).
 
-Müller et al. (2021) train a radiance cache during rendering. Xing et al. (2024) combine wavelet caching with ray tracing. We freeze the field to compare estimators without updates to the stored lighting. For changing illumination, precomputed radiance transfer (Sloan et al., 2002) and translucent relighting (Wang et al., 2005) provide the basis for the response experiments.
+Müller et al. (2021) train a cache during rendering. Xing et al. (2024) use wavelets. GSCache (Bauer et al., 2026) separates radiance by scattering order. Our probes store cumulative estimates indexed by the number of surface crossings still allowed. For relighting we use linear transfer (Sloan et al., 2002, Wang et al., 2005).
 
 ## Scope of comparison
 
@@ -214,21 +214,21 @@ The field survives camera motion. Changes to geometry, lights, the medium, the r
 
 # F. Integrating a chord {#integrating-a-chord}
 
-Within a voxel the extinction rate is constant. A trilinear field along a ray is at most cubic (Parker et al., 1998, Weiss and Westermann, 2021). With fractional distance $u$ and optical depth $x$, the four moments below suffice to integrate the source. We compose intervals front to back (Max, 1995).
+Along a ray a trilinear field is at most cubic (Parker et al., 1998, Weiss and Westermann, 2021). For constant extinction, fractional distance $u$ and optical depth $x$, we integrate four moments and compose intervals front to back (Max, 1995).
 
 $$M_k(x)=\int_0^1 u^k x e^{-xu}\,du,\qquad k=0,1,2,3.$$
 
 $$(S_1,T_1)\circ(S_2,T_2)=(S_1+T_1 S_2,\ T_1 T_2).$$
 
-Here $S$ is emitted or scattered RGB and $T$ is transmission. Gaps in probe coverage use stochastic collisions. Each active pixel may cache up to 48 transfers. Reuse requires matching faces, direction and interface count, with both endpoints within 1/16 of a voxel width. The cache expires after each pixel. Sharp changes in extinction can introduce error.
+Here $S$ is source RGB and $T$ is transmission. Ribardière et al. (2011) place new records in coverage gaps. We cache the partial integral before each gap and sample a fresh optical distance across gaps per ray. Each pixel caches up to 48 transfers. Faces, direction and interface count must match. Endpoints may differ by 1/16 voxel, risking error at sharp extinction changes.
 
 [[shells-transfer-strip | The same baked field drives three CPU estimators. The timings include the per-pixel cache where used. The shared bake took 461.28 ms.]]
 
 {{transfer}}
 
-Times cover the full 768 × 768 procedural scene at 256 samples per pixel. Linear RGB RMSE compares 9,216 sampled pixels with an independent 8,192-sample reference. The ordinary 256-sample random walk scored 0.03120 on that subset. A finite reference still contains noise.
+We timed 768 × 768 renders at 256 samples per pixel. Linear RGB RMSE uses 9,216 pixels and an independent 8,192-sample reference with residual noise. A 256-sample random walk scored 0.03120.
 
-De la Cruz Rodríguez and Piskunov (2013) integrate cubic sources in optical depth. Here the coefficients come from eight probes. For thin cells we evaluate the moments by a series through seventh order. This approximates the integral of an already interpolated field.
+De la Cruz Rodríguez and Piskunov (2013) integrate cubic sources in optical depth. Here eight probes define the cubic. For thin cells we approximate the moments with a seventh-order series.
 
 # G. What survives a moving camera {#what-survives-a-moving-camera}
 
@@ -448,6 +448,8 @@ Akenine-Möller, T. (2001). [Fast 3D triangle-box overlap testing](https://doi.o
 
 Arvo, J. and Kirk, D. (1987). [Fast ray tracing by ray classification](https://doi.org/10.1145/37402.37409). *ACM SIGGRAPH Computer Graphics*, 21(4), 55–64.
 
+Bauer, D., Wu, Q., Gadirov, H. and Ma, K.-L. (2026). [GSCache: Real-time radiance caching for volume path tracing using 3D Gaussian splatting](https://doi.org/10.1109/TVCG.2025.3634634). *IEEE Transactions on Visualization and Computer Graphics*, 32(1), 901–911.
+
 Chan, C. Y. and Ioannidis, Y. E. (1998). [Bitmap index design and evaluation](https://doi.org/10.1145/276304.276336). *SIGMOD*.
 
 De la Cruz Rodríguez, J. and Piskunov, N. (2013). [DELO-Bézier formal solutions of the polarized radiative transfer equation](https://doi.org/10.1088/0004-637X/764/1/33). *The Astrophysical Journal*, 764(1), 33, §4.
@@ -500,7 +502,11 @@ Parker, S., Shirley, P., Livnat, Y., Hansen, C. and Sloan, P.-P. (1998). [Intera
 
 Prahl, S. A. (1995). [The adding–doubling method](https://omlc.org/~prahl/pubs/pdf/prahl95c.pdf). *Optical-Thermal Response of Laser-Irradiated Tissue*, ch. 5.
 
+Ribardière, M., Carré, S. and Bouatouch, K. (2011). [Adaptive records for volume irradiance caching](https://doi.org/10.1007/s00371-011-0573-z). *The Visual Computer*, 27(6–8).
+
 Sloan, P.-P., Kautz, J. and Snyder, J. (2002). [Precomputed radiance transfer for real-time rendering in dynamic, low-frequency lighting environments](https://www.microsoft.com/en-us/research/publication/precomputed-radiance-transfer-real-time-rendering-dynamic-low-frequency-lighting-environments/). *ACM Transactions on Graphics*, 21(3), 527–536.
+
+Stadlbauer, P., Tatzgern, W., Mueller, J. H., Winter, M., Stojanovic, R., Weinrauch, A. and Steinberger, M. (2025). [Adaptive multi-view radiance caching for heterogeneous participating media](https://doi.org/10.1111/cgf.70051). *Computer Graphics Forum*, 44(2), e70051.
 
 Wald, I., Woop, S., Benthin, C., Johnson, G. S. and Ernst, M. (2014). [Embree: A kernel framework for efficient CPU ray tracing](https://doi.org/10.1145/2601097.2601199). *ACM Transactions on Graphics*, 33(4).
 

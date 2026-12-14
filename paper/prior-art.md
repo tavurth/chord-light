@@ -23,6 +23,14 @@ Starting with the six suggested works, search by the operation each implementati
 | [Layer composition](../src/cpu/operators.rs) and [directional sweeps](../src/cpu/streams.rs), N | Prahl, Fiveland, Lebedev, Sloan et al., Wang et al. | Axis, edge and corner weights are 1/21, 4/105 and 9/280 per direction. Recombination tests linearity in this discretisation. Müller et al. and Xing et al. provide context for different cache strategies. |
 | [Cloud integration](../src/game/clouds.wgsl), O–P | Max, Sloan et al., Deakin and Knackstedt | Neutral scattering permits three sky responses in RGB. Four occupied bands bound a fixed sample sequence. Thin sheets test disjoint occupancy. |
 
+## Closest comparisons for the chord cache
+
+- [Ribardière, Carré and Bouatouch (2011)](https://doi.org/10.1007/s00371-011-0573-z), Algorithm 1 and §5, locate segments outside existing records’ influence to guide placement of new records. Chordlight keeps the field fixed. It stores the contribution and transmission up to each gap, so a later ray can sample a different collision without reintegrating the covered cells.
+- [Stadlbauer et al. (2025)](https://doi.org/10.1111/cgf.70051), §4.4, evaluate spherical harmonics for each viewer and interpolate probe values during ray marching. Chordlight integrates the cubic produced by a trilinear source along a ray under constant cell extinction. The cached source is an isotropic continuation estimate.
+- [Bauer et al. (2026)](https://doi.org/10.1109/TVCG.2025.3634634) separate radiance by path length. The [GSCache implementation](https://github.com/DBauer15/gscache/blob/71c34aa912ccb351ea1c34d1a3ee934a19aa61c2/gscache/gscache_device.h#L60-L94) queries a pixel and scattering index. Chordlight uses the remaining surface crossing budget at each probe. Multiple scattering events can occur between two surface crossings. The [2025 preprint](https://arxiv.org/abs/2507.19718) precedes the 2026 journal issue.
+
+The [repeated-chord test](../src/cpu/shells/transfer/tests.rs) compares cached and uncached outcomes over 512 seeds for an identical chord. It does not bound the error from reusing a nearby chord. None of the three comparisons establishes priority for the combined method.
+
 ## Limits on novelty and inference
 
 The most specific combinations are the two depth-sharing masks, the budget-indexed field with cached gap prefixes and the CPU/GPU layout for endpoint masks. Priority remains unresolved for each. The paper claims implementation and comparative measurements. It does not establish a new transport equation, a new class of ray acceleration or superiority over current renderers.

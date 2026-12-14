@@ -16,8 +16,5 @@ preferred-citation:
   authors:
     - family-names: Whitty
       given-names: William Harold
-  publisher:
-    name: Zenodo
-  version: "1.0.0"
+  version: "3.1"
   year: 2026
-  doi: "10.5281/zenodo.25172852"

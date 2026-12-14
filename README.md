@@ -1,5 +1,11 @@
 # Chordlight
 
+**Preprint v3.1 · 14 December 2026**
+
+Read the [PDF](docs/chordlight.pdf) or open the [illustrated study](docs/index.html). This revision includes a [prior-art review](paper/prior-art.md), a controlled glass benchmark and the [paired measurements](docs/glass-ablation.csv). The preprint and software have independent version numbers.
+
+Archived v1.0.0
+
 [![Preprint DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25172852.svg)](https://doi.org/10.5281/zenodo.25172852)
 
 **[▶ Play here](https://tavurth.github.io/chord-light/)** · [Read the illustrated report](https://tavurth.github.io/chord-light/#abstract) · [Download the PDF](docs/chordlight.pdf) · [Rebuild the publication](paper/README.md)
@@ -33,7 +39,9 @@ setup, submission and GPU completion at 1536 × 1536. See the
 ## Citation
 
 Whitty, W. H. (2026). *Chordlight: Reusing Light Transport Across Rays and Frames*
-(Version 1.0.0) [Preprint]. Zenodo. [doi:10.5281/zenodo.25172852](https://doi.org/10.5281/zenodo.25172852).
+(Version 3.1) [Preprint].
+
+The [archived v1.0.0 preprint](https://doi.org/10.5281/zenodo.25172852) has a separate citation.
 
 See [CITATION.cff](CITATION.cff) for citation metadata and [LICENSE](LICENSE) for the software's MIT license.
 The arena uses a [separately licensed distance field](docs/models/LICENSE.txt)
