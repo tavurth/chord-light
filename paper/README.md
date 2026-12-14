@@ -120,6 +120,11 @@ a separate, more translucent bake. Run `cargo run --locked --release --features 
 to regenerate it. Rebuilding the site or starting the game does not run this bake.
 The original mirror, gallery and finish tables predate the clouds.
 
+Run `cargo test --locked --release --features gpu viewer_frames -- --ignored --nocapture`
+to check the volume bounds. At 768 × 768 the test compares the gallery and
+two thin sheets with their respective full marches, then draws the original
+court again to check that the second volume left the first one unchanged.
+
 See the [implementation guide](../README.md) for full commands and
 error definitions. Run timed tests separately. The comparison jobs
 write into the ignored `target/chordlight/` directory. Select the intended

@@ -290,7 +290,9 @@ The arena uses 28% of the experiment’s extinction so that a player inside the 
 
 ## How much of the box is empty?
 
-The ears occupy a narrow part of the cube. At load time we divide the volume into four horizontal bands and bound the occupied texels in each, allowing for the reach of trilinear filtering. A ray can skip everything before the first possible contribution and after the last. We keep the original sample positions, fetch four texels together and accumulate them in order. The gallery test image matched the full march pixel for pixel.
+The ears occupy a narrow part of the cube. At load time we divide the volume into four horizontal bands and bound the occupied texels in each, allowing for the reach of trilinear filtering. A ray can skip everything before the first possible contribution and after the last. We keep the original sample positions, fetch four texels together and accumulate them in order. Each volume keeps its own bounds.
+
+We checked the shortcut against a full march in the gallery and in a second scene with two disconnected sheets, each one voxel thick. Both 768 × 768 images matched their controls pixel for pixel. Loading the sheets and drawing the original court again left its image unchanged.
 
 In separate runs on the M4 Max, the median court draw fell from **3.90 to 3.24 ms**. The gallery fell from **21.39 to 14.29 ms** and the view towards glass from **26.11 to 16.30 ms**. These are complete offscreen draws at 1536 × 1536 with 96 balls, plain surfaces, six camera bounces and two secondary bounces. Each median covers nine draws after two warmups, from CPU submission through GPU completion. Browser frame intervals also include presentation and scheduling.
 

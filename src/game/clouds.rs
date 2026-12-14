@@ -22,12 +22,9 @@ const _: () = assert!(CLOUDS.len() <= 32);
 
 // Project four horizontal bands onto XZ while decoding the shared asset.
 // The extra texel on either side covers the trilinear footprint.
-pub(super) type Support = [[f32; 4]; 5];
-thread_local! {
-    pub(crate) static SUPPORT: std::cell::Cell<Support> = const { std::cell::Cell::new([
-        [0.;4], [1.;4], [0.;4], [1.;4], [0.;4]
-    ]) };
-}
+pub(crate) type Support = [[f32; 4]; 5];
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) const FULL: Support = [[0.; 4], [1.; 4], [0.; 4], [1.; 4], [0.; 4]];
 
 fn support(bytes: &[u8]) -> Support {
     let mut bounds = [[1.; 4], [0.; 4], [1.; 4], [0.; 4], [1. / SIZE as f32; 4]];
@@ -48,7 +45,7 @@ fn support(bytes: &[u8]) -> Support {
 }
 
 // One occupancy bit per voxel, then little-endian RGBA16F in set-bit order.
-pub(crate) fn unpack(bytes: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn unpack(bytes: &[u8]) -> Option<(Vec<u8>, Support)> {
     let (masks, mut packed) = bytes.split_at_checked(BYTES / 8)?;
     let mut dense = vec![0; BYTES * 8];
     for (block, &bits) in dense.chunks_exact_mut(64).zip(masks) {
@@ -64,6 +61,5 @@ pub(crate) fn unpack(bytes: &[u8]) -> Option<Vec<u8>> {
     if !packed.is_empty() {
         return None;
     }
-    SUPPORT.set(support(masks));
-    Some(dense)
+    Some((dense, support(masks)))
 }

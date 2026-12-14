@@ -23,7 +23,7 @@ pub(crate) type Uniforms = [[f32; 4]; VIEWPORT + 1];
 pub(crate) const EMPTY: Uniforms = [[0.; 4]; VIEWPORT + 1];
 
 impl Game {
-    pub(crate) fn uniforms(&self, width: u32, height: u32) -> Uniforms {
+    pub(crate) fn uniforms(&self, width: u32, height: u32, support: &super::clouds::Support) -> Uniforms {
         let mut data = EMPTY;
         let size = width.min(height) as f32;
         // Include the radii so a ball halfway through a door is visible from both sides.
@@ -67,7 +67,7 @@ impl Game {
             data[CLOUD_OFFSET + 2 * i] = cloud.centre.extend(cloud.size).to_array();
             data[CLOUD_OFFSET + 2 * i + 1] = [cloud.yaw.cos(), cloud.yaw.sin(), cloud.dusk, 0.];
         }
-        data[SUPPORT..MASKS].copy_from_slice(&super::clouds::SUPPORT.get());
+        data[SUPPORT..MASKS].copy_from_slice(support);
         let bounds = self
             .balls
             .iter()
@@ -88,7 +88,7 @@ fn moving_balls_survive_packed_masks() {
     game.kick();
     for _ in 0..12 {
         game.advance(0.1);
-        let data = game.uniforms(960, 540);
+        let data = game.uniforms(960, 540, &super::clouds::FULL);
         for (id, ball) in game.balls.iter().enumerate() {
             for axis in 0..3 {
                 let scale = 0.5 * segments::BINS as f32;

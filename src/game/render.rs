@@ -9,10 +9,19 @@ pub(crate) struct Court {
     pipeline: RenderPipeline,
     group: BindGroup,
     state: Buffer,
+    support: super::clouds::Support,
 }
 
 impl Court {
     pub fn new(device: &Device, queue: &Queue, format: TextureFormat) -> Self {
+        let packed =
+            std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/models/stanford-bunny.cloud"))
+                .expect("missing Stanford Bunny cloud");
+        Self::with_volume(device, queue, format, &packed)
+    }
+
+    pub(crate) fn with_volume(device: &Device, queue: &Queue, format: TextureFormat, packed: &[u8]) -> Self {
+        let (volume, support) = super::clouds::unpack(packed).expect("invalid cloud volume");
         let pipeline = screen::pipeline(device, format, &shader());
         let state = device.create_buffer(&BufferDescriptor {
             label: Some("arena state"),
@@ -45,13 +54,10 @@ impl Court {
             mag_filter: FilterMode::Linear,
             ..Default::default()
         });
-        let packed =
-            std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/models/stanford-bunny.cloud"))
-                .expect("missing Stanford Bunny cloud");
         let cloud = device.create_texture_with_data(
             queue,
             &TextureDescriptor {
-                label: Some("Bunny cloud sky responses"),
+                label: Some("Cloud sky responses"),
                 size: Extent3d { width: edge, height: edge, depth_or_array_layers: edge },
                 mip_level_count: 1,
                 sample_count: 1,
@@ -61,7 +67,7 @@ impl Court {
                 view_formats: &[],
             },
             util::TextureDataOrder::LayerMajor,
-            &super::clouds::unpack(&packed).expect("invalid Stanford Bunny cloud"),
+            &volume,
         );
         let cloud_view = cloud.create_view(&Default::default());
         let tile = device.create_texture_with_data(
@@ -100,10 +106,25 @@ impl Court {
                 BindGroupEntry { binding: 5, resource: BindingResource::TextureView(&cloud_view) },
             ],
         });
-        Self { pipeline, group, state }
+        Self { pipeline, group, state, support }
     }
+
+    #[cfg(test)]
+    pub(crate) fn draw_full_volume(
+        &self,
+        device: &Device,
+        queue: &Queue,
+        target: &TextureView,
+        size: u32,
+        game: &Game,
+    ) {
+        let frame = game.uniforms(size, size, &super::clouds::FULL);
+        queue.write_buffer(&self.state, 0, bytemuck::cast_slice(&frame));
+        screen::draw(device, queue, &self.pipeline, &self.group, target);
+    }
+
     pub fn draw(&self, device: &Device, queue: &Queue, target: &TextureView, size: u32, game: &Game) {
-        queue.write_buffer(&self.state, 0, bytemuck::cast_slice(&game.uniforms(size, size)));
+        queue.write_buffer(&self.state, 0, bytemuck::cast_slice(&game.uniforms(size, size, &self.support)));
         screen::draw(device, queue, &self.pipeline, &self.group, target);
     }
 }

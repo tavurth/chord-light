@@ -35,6 +35,7 @@ const KEYS: &[KeyCode] = &[
 thread_local! {
     static GAME: RefCell<Game> = RefCell::new(Game::default());
     static FRAME: RefCell<frame::Uniforms> = RefCell::new(frame::EMPTY);
+    static SUPPORT: std::cell::Cell<game::clouds::Support> = const { std::cell::Cell::new(game::clouds::FULL) };
     static CLOUD: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static TILE: Vec<u8> = game::glaze::tile();
     static SHADER: String = format!("{}\n{}", include_str!("../src/gpu/screen.wgsl"), frame::shader());
@@ -52,7 +53,8 @@ pub fn cloud_input(len: usize) -> *mut u8 {
 #[no_mangle]
 pub fn cloud_decode() -> *const u8 {
     CLOUD.with_borrow_mut(|data| {
-        let Some(volume) = game::clouds::unpack(data) else { return std::ptr::null() };
+        let Some((volume, support)) = game::clouds::unpack(data) else { return std::ptr::null() };
+        SUPPORT.set(support);
         *data = volume;
         data.as_ptr()
     })
@@ -115,7 +117,7 @@ pub fn draw(dt: f32, width: u32, height: u32) -> *const frame::Uniforms {
     GAME.with_borrow_mut(|g| {
         g.advance(dt);
         FRAME.with(|buf| {
-            *buf.borrow_mut() = g.uniforms(width.max(1), height.max(1));
+            *buf.borrow_mut() = g.uniforms(width.max(1), height.max(1), &SUPPORT.get());
             buf.as_ptr()
         })
     })

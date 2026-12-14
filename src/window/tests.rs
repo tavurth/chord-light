@@ -118,10 +118,8 @@ fn viewer_frames() {
     let gallery = save("gallery");
     // Compare the occupied bounds with a full-box march, using the
     // same shader for both to isolate coverage from compiler rounding.
-    let original = game::clouds::SUPPORT.replace([[0.; 4], [1.; 4], [0.; 4], [1.; 4], [0.; 4]]);
-    court.draw(device, queue, &target, size, &mirrored);
+    court.draw_full_volume(device, queue, &target, size, &mirrored);
     let full = save("gallery-full");
-    game::clouds::SUPPORT.set(original);
     assert!(gallery == full, "bounds skipped a nonempty sample");
     assert_ne!(bust, gallery);
     assert_ne!(painted, gallery);
@@ -151,6 +149,33 @@ fn viewer_frames() {
     game.click(true);
     court.draw(device, queue, &target, size, &game);
     assert_ne!(menu, save("shuffle"));
+    // Two disconnected sheets, one voxel thick, straddle band edges.
+    // Include corners, byte boundaries and a completely empty band.
+    let side = game::gallery::SIZE;
+    let mut packed = vec![0u8; side.pow(3) / 8];
+    for z in 0..side {
+        for y in 0..side {
+            for x in 0..side {
+                if (x == z && y < side / 2) || (z == side - 1 && y >= 3 * side / 4) {
+                    let i = x + side * (y + side * z);
+                    packed[i / 8] |= 1 << (i % 8);
+                    for v in [0.15, 0.01, 0.02, 0.6] {
+                        packed.extend(half::f16::from_f32(v).to_le_bytes());
+                    }
+                }
+            }
+        }
+    }
+    let sheets = game::Court::with_volume(device, queue, format, &packed);
+    let pose = game::Game::default();
+    sheets.draw(device, queue, &target, size, &pose);
+    let clipped = save("sheets");
+    sheets.draw_full_volume(device, queue, &target, size, &pose);
+    assert!(clipped == save("sheets-full"));
+    assert!(clipped != opening);
+    // Loading another volume must leave the first one's bounds intact.
+    court.draw(device, queue, &target, size, &pose);
+    assert!(opening == save("game-revisited"));
     let pipeline = screen::pipeline(device, format, include_str!("still.wgsl"));
     let mut image = still::Still::new(device, &pipeline, size);
     let scenes = scenes::load(None, 32).unwrap();

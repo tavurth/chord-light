@@ -283,9 +283,16 @@ sample. All five rabbits share a single 16 MiB texture at runtime.
 
 The [arena shader](src/game/clouds.wgsl) clips the march to the occupied
 part of the ray using four horizontal bands. It fetches four samples
-together and composites them in order. The gallery test compares against
-a full march. Moving lights use an approximation at the mean absorption
-depth. See [the arena results](https://tavurth.github.io/chord-light/#five-clouds-in-the-arena)
+together and composites them in order. Each native renderer keeps the bounds
+with its volume. The GPU test compares the clipped and full marches pixel
+for pixel in the gallery and on two disconnected sheets one voxel thick.
+It also checks that loading the second volume leaves the first image unchanged.
+
+```sh
+cargo test --locked --release --features gpu viewer_frames -- --ignored --nocapture
+```
+
+Moving lights use an approximation at the mean absorption depth. See [the arena results](https://tavurth.github.io/chord-light/#five-clouds-in-the-arena)
 for timings including reflections and glass.
 
 ## Two-way transport through a volume
