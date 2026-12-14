@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="article.css">
 </head>
 <body id="top">
-<a class="skip" href="#abstract">Skip to paper</a>
+<a class="skip" href="#abstract">Skip to study</a>
 <header id="stage">
 <div id="cover">
 <nav aria-label="Publication">
@@ -27,12 +27,12 @@ Chordlight</a>
 </nav>
 <div class="hero">
 <div class="headline">
-<p class="tag">Interactive rendering study</p>
+<p class="tag">Experimental rendering study</p>
 <h1>Reusing light<br>transport across<br><i>rays and frames</i></h1>
 <p class="author">Will Whitty <span>Independent Researcher</span></p>
 <div class="actions">
 <button id="launch" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 3a1 1 0 0 1 1.5-.87l15 9a1 1 0 0 1 0 1.74l-15 9A1 1 0 0 1 5 21Z"/></svg><span id="play-label">Play arena</span></button>
-<a href="#abstract" class="start">Read the paper &nbsp; ↓</a></div>
+<a href="#abstract" class="start">Read the study &nbsp; ↓</a></div>
 <p id="mission" hidden>Kick three gold balls into the glowing goal.</p>
 <div class="fallback" id="fallback" role="status">
 <strong id="notice">Enable JavaScript and WebGPU to play.</strong>
@@ -78,23 +78,30 @@ Contents <span id="current-section"></span>
 </button>
 <div id="chapters">
 <a href="#abstract">Abstract</a>
-<a href="#where-the-tree-ends">Diffuse light</a>
-<a href="#how-many-dimensions-does-light-need">Dimensions of light</a>
-<a href="#a-volume-of-rays">Ray bundles</a>
-<a href="#glass-and-closed-solids">Glass</a>
-<a href="#after-a-scattering-event">Scattering</a>
-<a href="#integrating-a-chord">Transfers</a>
-<a href="#what-survives-a-moving-camera">Moving camera</a>
-<a href="#a-room-that-changes-every-frame">Mirror room</a>
-<a href="#the-cost-of-another-reflection">Measurements</a>
-<a href="#where-the-bake-gets-faster">Bake time</a>
-<a href="#seven-rabbits-one-shape">Jade gallery</a>
-<a href="#six-lookups-for-a-segment">Segment masks</a>
-<a href="#a-pattern-on-the-surface">Texture cost</a>
-<a href="#when-light-turns-sideways">Directional scattering</a>
-<a href="#a-rabbit-you-can-walk-through">Cloud bunnies</a>
-<a href="#five-clouds-in-the-arena">Clouds in play</a>
+<a href="#introduction">Introduction</a>
+<a href="#related-work">Related work</a>
+<a href="#approach">Approach</a>
+<a href="#experimental-design">Experimental design</a>
+<a href="#evaluation">Evaluation</a>
+<a href="#conclusion">Conclusion</a>
+<a href="#where-the-tree-ends">A. Diffuse light</a>
+<a href="#how-many-dimensions-does-light-need">B. Dimensions of light</a>
+<a href="#a-volume-of-rays">C. Ray bundles</a>
+<a href="#glass-and-closed-solids">D. Glass</a>
+<a href="#after-a-scattering-event">E. Scattering</a>
+<a href="#integrating-a-chord">F. Transfers</a>
+<a href="#what-survives-a-moving-camera">G. Moving camera</a>
+<a href="#a-room-that-changes-every-frame">H. Mirror room</a>
+<a href="#the-cost-of-another-reflection">I. Measurements</a>
+<a href="#where-the-bake-gets-faster">J. Bake time</a>
+<a href="#seven-rabbits-one-shape">K. Jade gallery</a>
+<a href="#six-lookups-for-a-segment">L. Segment masks</a>
+<a href="#a-pattern-on-the-surface">M. Texture cost</a>
+<a href="#when-light-turns-sideways">N. Directional scattering</a>
+<a href="#a-rabbit-you-can-walk-through">O. Cloud bunnies</a>
+<a href="#five-clouds-in-the-arena">P. Clouds in play</a>
 <a href="#reproducing-the-experiments">Reproduction</a>
+<a href="#references">References</a>
 </div>
 </nav>
 </aside>

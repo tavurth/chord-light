@@ -33,6 +33,7 @@ ALT = {
     "slider": "Arena settings showing bounces and ball count",
 }
 TABLES = {
+    "ablation": "Glass at 384 × 384, median times and median paired reductions",
     "bundles": "Render times in milliseconds and unresolved first hits",
     "transfer": "Time and error for the procedural shells",
     "arena": "Mirror room median offscreen draw time in milliseconds",
@@ -82,6 +83,10 @@ def table(name, web):
         body = "".join(row(r, "td") for r in rows)
         samples = (f'<a href="{name}-samples.csv" download>Raw samples ↓</a>'
                    if name in {"arena", "rabbits", "segments", "finish"} else "")
+        if name == "ablation":
+            samples = '<a href="glass-ablation.csv" download>Paired trials ↓</a>'
+        if name == "bundles":
+            samples = '<a href="glass-repeats.csv" download>Glass repeats ↓</a>'
         plot = arena_plot(head, rows) if name == "arena" else ""
         number = list(TABLES).index(name) + 1
         return (f'<div class="dataset"><div class="table-label">Table {number:02}</div>'
@@ -176,6 +181,7 @@ def render(web):
         body = body.replace('<p><strong>Keywords</strong> · ', '<p class="keywords"><strong>Keywords</strong> ')
     else:
         body = body.replace("\n\\section{", "\n\\clearpage\n\\section{")
+        body = body.replace(r"\section{References}", r"\section{References}\small")
         body = body.replace(r"\begin{verbatim}", r"\begingroup\footnotesize\begin{verbatim}")
         body = body.replace(r"\end{verbatim}", r"\end{verbatim}\endgroup")
     template = (HERE / ("layout.html" if web else "layout.tex")).read_text(encoding="utf-8")

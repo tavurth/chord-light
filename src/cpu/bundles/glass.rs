@@ -174,3 +174,6 @@ impl Scene for Bench {
         rgb
     }
 }
+
+#[cfg(test)]
+mod ablation;

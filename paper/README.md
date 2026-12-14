@@ -61,6 +61,39 @@ There is no build step on the host.
 
 ## Measurement record
 
+The [prior-art audit](prior-art.md) maps the manuscript's claims to the source and literature.
+
+### Glass verification and paired comparison
+
+On 14 December 2026 the default CPU release build (Rust 1.99.1, Apple M4 Max,
+renderer at `2f4b76e`) reproduced the three original unresolved counts and zero
+linear pixel differences against each control. That separate verification run
+saved 1.36% on glass. It is excluded from both series below.
+
+The [five repeats](../docs/glass-repeats.csv) use fresh processes and the original
+fixed order. The [paired comparison](../docs/glass-ablation.csv) uses the new
+[test harness](../src/cpu/bundles/glass/ablation.rs) and a shared band scheduler.
+Reproduce each series separately from the repository root.
+
+```sh
+cargo build --locked --release
+for trial in 1 2 3 4 5; do
+  target/release/chordlight --glass "target/glass-$trial" 768 256
+done
+cargo test --locked --release glass_ablation -- --ignored --nocapture
+```
+
+Each ablation line gives trial number, full shading flag, grouping flag,
+milliseconds, individual primary searches and secondary segments. Trial zero
+warms both variants and is omitted. The CSV preserves execution order.
+Within each output and trial, calculate `100 * (1 - grouped / individual)`.
+The [summary](../docs/ablation.csv) reports medians of these reductions and
+of the two time columns independently, using the logged millisecond values.
+The identifier sum checks aggregate IDs per pixel. The full render separately
+checks equality of the RGB arrays and secondary counts.
+
+### Earlier measurements
+
 The static experiments originate in Cascade through `7d4a29d4`.
 Mirror timings were repeated in Chordlight with the empty room included.
 The [samples](../docs/arena-samples.csv) contain two rounds of nine
