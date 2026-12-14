@@ -11,6 +11,20 @@ use rayon::prelude::*;
 use std::{error::Error, time::Instant};
 use wgpu::{util::DeviceExt, *};
 
+fn cloud_shader() -> String {
+    [rayloom::TRANSPORT_WGSL, include_str!("cloud.wgsl")].join("\n")
+}
+
+#[test]
+fn validate_cloud_transport_without_a_device() {
+    use wgpu::naga::{
+        front::wgsl,
+        valid::{Capabilities, ValidationFlags, Validator},
+    };
+    let module = wgsl::parse_str(&cloud_shader()).unwrap();
+    Validator::new(ValidationFlags::all(), Capabilities::empty()).validate(&module).unwrap();
+}
+
 pub(crate) struct Cloud {
     timer: Timer,
     size: u32,
@@ -124,7 +138,7 @@ impl Cloud {
         });
         let module = device.create_shader_module(ShaderModuleDescriptor {
             label: Some("cloud"),
-            source: ShaderSource::Wgsl(include_str!("cloud.wgsl").into()),
+            source: ShaderSource::Wgsl(cloud_shader().into()),
         });
         let pipeline = device.create_compute_pipeline(&ComputePipelineDescriptor {
             label: Some("cloud"),

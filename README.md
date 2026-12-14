@@ -6,20 +6,20 @@ Read the [PDF](docs/rayloom.pdf) or open the [illustrated study](docs/index.html
 
 [![Preprint DOI (all versions)](https://zenodo.org/badge/DOI/10.5281/zenodo.25172851.svg)](https://doi.org/10.5281/zenodo.25172851)
 
-**[▶ Play here](https://tavurth.github.io/chord-light/)** · [Read the illustrated report](https://tavurth.github.io/chord-light/#abstract) · [Download the PDF](docs/rayloom.pdf) · [Rebuild the publication](paper/README.md)
+**[▶ Play here](https://tavurth.github.io/rayloom/)** · [Read the illustrated report](https://tavurth.github.io/rayloom/#abstract) · [Download the PDF](docs/rayloom.pdf) · [Rebuild the publication](paper/README.md)
 
 How much light transport can a renderer reuse? Compare a scalar reference
 with cached light, bundles of rays and an interactive GPU preview.
 Kick balls into a room of mirrors and walk through a cloud shaped like the Stanford Bunny.
 
-<a href="https://tavurth.github.io/chord-light/">
+<a href="https://tavurth.github.io/rayloom/">
   <img src="docs/figures/cloud-court.png" width="49%" alt="Play Rayloom on the court with glass balls and a cloud rabbit">
   <img src="docs/figures/cloud-gallery.png" width="49%" alt="Explore the mirrored gallery with jade, porcelain and cloud rabbits">
 </a>
 
 ## What got faster
 
-The [revised paper](https://tavurth.github.io/chord-light/#where-the-bake-gets-faster)
+The [revised paper](https://tavurth.github.io/rayloom/#where-the-bake-gets-faster)
 adds the gallery and the experiments below. All timings here are local measurements on an Apple M4 Max.
 
 | Work measured | Before | After | Where the saving comes from |
@@ -37,7 +37,7 @@ setup, submission and GPU completion at 1536 × 1536. See the
 
 Rayloom was published under its former name in version 3.1. Use the original title when citing that edition.
 
-Whitty, W. H. (2026). *Chordlight: Reusing Light Transport Across Rays and Frames*
+Whitty, W. H. (2026). *Rayloom: Reusing Light Transport Across Rays and Frames*
 (Version 3.1) [Preprint].
 
 The [Zenodo DOI for all versions](https://doi.org/10.5281/zenodo.25172851) points to the latest release. The [archived v1.0.0 preprint](https://doi.org/10.5281/zenodo.25172852) has a separate citation.
@@ -61,6 +61,29 @@ Press **G** for the arena, **S** to back through the mirror doorway and
 **J** for the jade gallery. **Tab** opens the sliders. **N** shuffles the extra balls and lights.
 For a short CPU-only example try `cargo run --locked --release -- --glass target/rayloom 256 8`.
 Full benchmark settings take longer. The built-in scenes need no external models.
+
+## Use the CPU library
+
+Run `cargo test --locked --no-default-features` to exercise the library
+with no external dependencies. For a sibling checkout use
+`rayloom = { path = "../rayloom", default-features = false }` under
+`[dependencies]`. The default `demo` feature enables the executable and
+examples. The `gpu` feature includes the demo.
+
+The caller traces rays and resolves receiver addresses. Three operations
+can then run without scene geometry.
+
+- [`relight`](src/lib.rs) combines independent source responses, in order.
+  The gallery uses four RGB sources. A sun and sky pair needs two.
+- [`diffuse::gather`](src/diffuse.rs) sums equal-weight samples for one
+  receiver. A path through a mirror costs two hits. The Cornell renderer
+  supplies the last two passes and handles emissive hits separately.
+- [`over`](src/lib.rs) adds a segment's integrated light to the transmitted
+  background. The shell renderer uses it to compose adjacent intervals.
+
+[`TRANSPORT_WGSL`](src/transport.wgsl) supplies the RGB functions
+`rayloom_pair` and `rayloom_over` as shader source without bindings. The
+[cloud renderer](src/gpu/cloud.rs) prepends it to its own compute shader.
 
 ## Play in a browser
 
@@ -104,6 +127,7 @@ rayloom/
 ├── web/                    Rust WebAssembly adapter and browser tests
 ├── Cargo.toml              Optional gpu feature for the preview and window
 └── src/
+    ├── lib.rs              Public CPU API for relighting and diffuse transport
     ├── main.rs             Command-line dispatch
     ├── scene/              Geometry, materials, light sources and cameras
     ├── reference/          Baseline Cornell and mesh path tracers
@@ -292,7 +316,7 @@ cargo test --locked --release --features gpu -- shared_interior --nocapture
 
 ![The Stanford Bunny under three viewing and lighting conditions](docs/figures/cloud-gpu-strip.png)
 
-On the [web](https://tavurth.github.io/chord-light/), select **Play arena**.
+On the [web](https://tavurth.github.io/rayloom/), select **Play arena**.
 In the native viewer press **G**. Walk through the white rabbit to the
 right of the goal. Press **J** to visit four more in the gallery, or
 back up with **S** through the mirror room. Both players and balls pass
@@ -331,7 +355,7 @@ It also checks that loading the second volume leaves the first image unchanged.
 cargo test --locked --release --features gpu viewer_frames -- --ignored --nocapture
 ```
 
-Moving lights use an approximation at the mean absorption depth. See [the arena results](https://tavurth.github.io/chord-light/#five-clouds-in-the-arena)
+Moving lights use an approximation at the mean absorption depth. See [the arena results](https://tavurth.github.io/rayloom/#five-clouds-in-the-arena)
 for timings including reflections and glass.
 
 ## Two-way transport through a volume

@@ -32,7 +32,7 @@ impl Transfer {
 
     // The near interval attenuates all light from the farther one.
     fn then(self, far: Self) -> Self {
-        Self { source: self.source + self.through * far.source, through: self.through * far.through }
+        Self { source: rayloom::over(self.source, self.through, far.source), through: self.through * far.through }
     }
 }
 

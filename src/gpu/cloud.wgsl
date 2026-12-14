@@ -51,6 +51,7 @@ fn draw(@builtin(global_invocation_id) id: vec3u) {
         light += gain * sample.xyz;
         gain *= 1.0 - sample.w;
     }
-    let rgb = light.x * camera.sky.xyz + light.y * camera.sun0.xyz + light.z * camera.sun1.xyz;
-    pixels[i] = vec4f(rgb + gain * background, 1.0);
+    let rgb = rayloom_pair(vec3f(light.x), camera.sky.xyz, vec3f(light.y), camera.sun0.xyz)
+        + light.z * camera.sun1.xyz;
+    pixels[i] = vec4f(rayloom_over(rgb, vec3f(gain), background), 1.0);
 }

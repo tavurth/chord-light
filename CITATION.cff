@@ -8,11 +8,11 @@ authors:
 version: "1.0.0"
 date-released: 2026-12-14
 license: MIT
-repository-code: "https://github.com/tavurth/chord-light"
+repository-code: "https://github.com/tavurth/rayloom"
 preferred-citation:
   type: report
   data-type: Preprint
-  title: "Chordlight: Reusing Light Transport Across Rays and Frames"
+  title: "Rayloom: Reusing Light Transport Across Rays and Frames"
   authors:
     - family-names: Whitty
       given-names: William Harold

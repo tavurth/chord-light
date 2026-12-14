@@ -2,7 +2,28 @@
 //! build the library without the research scenes or their dependencies.
 #![forbid(unsafe_code)]
 
+pub mod diffuse;
+
 use std::ops::{Add, Mul};
+
+/// Binding-free WGSL functions for two independent lighting responses
+/// (`rayloom_pair`) and front-to-back composition (`rayloom_over`).
+pub const TRANSPORT_WGSL: &str = include_str!("transport.wgsl");
+
+/// Evaluate one interval with an integrated source and remaining transmission.
+/// Transmission can be scalar or coloured. Apply coverage before calling.
+///
+/// ```
+/// assert_eq!(rayloom::over(0.25, 0.5, 4.0), 2.25);
+/// ```
+#[inline]
+pub fn over<T, G>(source: T, gain: G, background: T) -> T
+where
+    G: Mul<T, Output = T>,
+    T: Add<Output = T>,
+{
+    source + gain * background
+}
 
 /// Combine responses to independent unit sources in linear light.
 /// Each response and its source occupy the same slot. Products are

@@ -448,7 +448,7 @@ In the Cornell room we changed both blocks, the mirror and the lamp together ove
 
 # Reproducing the experiments
 
-Run these commands from the [Rayloom repository](https://github.com/tavurth/chord-light) with Rust and Cargo. The built-in scenes ship with the code. If font discovery fails, set `CORNELL_FONT` to a TrueType file.
+Run these commands from the [Rayloom repository](https://github.com/tavurth/rayloom) with Rust and Cargo. The built-in scenes ship with the code. If font discovery fails, set `CORNELL_FONT` to a TrueType file.
 
 ~~~sh
 cargo test --locked --release glass_ablation -- --ignored --nocapture

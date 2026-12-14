@@ -8,6 +8,7 @@ use crate::cpu::shadow::{self, LIGHTS};
 use crate::scene::cornell::{Room, Surface, MIRROR};
 use crate::shared::sampling::{halton, hemisphere, BOUNCES};
 use glam::{Vec2, Vec3, Vec4};
+use rayloom::diffuse::{gather, Link};
 use rayon::prelude::*;
 use std::f32::consts::PI;
 
@@ -179,18 +180,13 @@ impl Field {
         let mut next = older.clone();
         for depth in 2..=BOUNCES {
             next.par_iter_mut().enumerate().for_each(|(i, dst)| {
-                let mut sum = Vec3::ZERO;
                 let row = &resolved[i * self.count..(i + 1) * self.count];
-                for &word in row {
-                    if word == MISS || word == CEILING {
-                        continue;
-                    }
-                    if word & MIRRORED != 0 {
-                        sum += MIRROR * older[(word & !MIRRORED) as usize];
-                    } else {
-                        sum += previous[word as usize];
-                    }
-                }
+                let links = row.iter().map(|&word| match word {
+                    MISS | CEILING => Link::Escape,
+                    w if w & MIRRORED != 0 => Link::Reflected((w & !MIRRORED) as usize),
+                    w => Link::Diffuse(w as usize),
+                });
+                let sum = gather(links, &previous, &older, MIRROR);
                 *dst = direct[i] + grid.face(i).albedo * sum / self.count as f32;
                 if depth >= 3 {
                     *dst += caustic[i];
