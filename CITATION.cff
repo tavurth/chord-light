@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use Chordlight in your research, please cite the accompanying preprint."
+type: software
+title: Chordlight
+authors:
+  - family-names: Whitty
+    given-names: William Harold
+version: "1.0.0"
+date-released: 2026-12-14
+license: MIT
+repository-code: "https://github.com/tavurth/chord-light"
+preferred-citation:
+  type: report
+  data-type: Preprint
+  title: "Chordlight: Reusing Light Transport Across Rays and Frames"
+  authors:
+    - family-names: Whitty
+      given-names: William Harold
+  publisher:
+    name: Zenodo
+  version: "1.0.0"
+  year: 2026
+  doi: "10.5281/zenodo.25172852"

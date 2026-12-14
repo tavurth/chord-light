@@ -1,5 +1,7 @@
 # Chordlight
 
+[![Preprint DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25172852.svg)](https://doi.org/10.5281/zenodo.25172852)
+
 [Read the illustrated report](docs/index.html) · [Download the PDF](docs/chordlight.pdf) · [Rebuild the publication](paper/README.md)
 
 How much light transport can a renderer reuse? Compare a scalar reference
@@ -7,6 +9,13 @@ with cached light, bundles of rays and an interactive GPU preview.
 Then walk into a room of mirrors and change the ray budget as you play.
 
 ![Mirror room at six bounces](docs/figures/mirrors.png)
+
+## Citation
+
+Whitty, W. H. (2026). *Chordlight: Reusing Light Transport Across Rays and Frames*
+(Version 1.0.0) [Preprint]. Zenodo. [doi:10.5281/zenodo.25172852](https://doi.org/10.5281/zenodo.25172852).
+
+See [CITATION.cff](CITATION.cff) for citation metadata and [LICENSE](LICENSE) for the MIT license.
 
 ## Quick start
 
