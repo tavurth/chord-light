@@ -81,7 +81,9 @@ fn trace_room(origin: vec3f, direction: vec3f, skip: u32, depth: u32) -> Path {
         if max(o.z,p.z)>3.0*game.bounds.z {
             h = gallery_hit(o,d,h,wall.t);
         }
-        emission += gain*volume(o,d,min(h.t,wall.t));
+        let medium = media(o,d,min(h.t,wall.t));
+        emission += gain*medium.rgb;
+        gain *= medium.w;
         if h.t<wall.t {
             return Path(o+h.t*d,d,h,distance+h.t,gain,emission);
         }

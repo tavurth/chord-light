@@ -1,6 +1,24 @@
 use super::*;
 
 #[test]
+fn players_can_cross_cloud_centres() {
+    for cloud in &clouds::CLOUDS {
+        let mut game = Game::with_balls(3);
+        let z = cloud.centre.z;
+        game.player.eye.x = cloud.centre.x;
+        game.player.eye.z = z - cloud.size * 0.5;
+        game.key(KeyCode::KeyS, true);
+        for _ in 0..120 {
+            game.step();
+            if game.player.eye.z >= z + 0.5 * cloud.size {
+                break;
+            }
+        }
+        assert!(game.player.eye.z >= z + 0.5 * cloud.size, "blocked at {:?}", cloud.centre);
+    }
+}
+
+#[test]
 fn kick_goal_and_reset() {
     let mut game = Game::default();
     game.key(KeyCode::Space, true);

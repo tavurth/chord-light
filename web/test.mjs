@@ -9,7 +9,7 @@ function frame(dt = 0) {
 }
 const ptr = g.shader();
 const shader = new TextDecoder().decode(new Uint8Array(g.memory.buffer, ptr, g.shader_len()));
-for (const file of ["gpu/screen","game/court","shared/segments","game/lights","game/balls","game/gallery","game/mirrors","game/panel"]) {
+for (const file of ["gpu/screen","game/court","shared/segments","game/lights","game/balls","game/gallery","game/clouds","game/mirrors","game/panel"]) {
   assert.ok(shader.includes(read("src/" + file + ".wgsl").toString()), file);
 }
 const data = read('docs/models/stanford-bunny.sdf');
@@ -22,6 +22,16 @@ for (const [index, name] of ['roman','bust'].entries()) {
   assert.equal(field.length,data.length);
   new Uint8Array(g.memory.buffer,fieldPtr+(index+1)*data.length,data.length).set(field);
 }
+const cloud = read('docs/models/stanford-bunny.cloud');
+const input = g.cloud_input(cloud.length);
+new Uint8Array(g.memory.buffer,input,cloud.length).set(cloud);
+const dense = g.cloud_decode();
+assert.ok(dense);
+assert.ok(new Uint8Array(g.memory.buffer,dense,8*data.length).some(x=>x!==0));
+g.cloud_release();
+g.cloud_input(1);
+assert.equal(g.cloud_decode(),0);
+g.cloud_release();
 const start = frame();
 g.key(16,1);
 assert.equal(g.subject(),1);

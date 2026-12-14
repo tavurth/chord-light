@@ -6,7 +6,7 @@ struct Hit {
 fn nearest(o: vec3f, d: vec3f, end: vec3f, skip: u32) -> Hit {
     var hit = Hit(1e5, MAX_BALLS);
     for(var base=0u; base<u32(game.status.z); base+=128u){
-        let mask = segment_candidates(o,end,game.bounds.xyz,base/128u);
+        let mask = clipped_candidates(o,end,d,game.bounds.xyz,game.mirrors.y,base/128u);
         for(var w=0u; w<4u; w++){
             var word = mask[w];
             while word!=0u {
@@ -72,7 +72,12 @@ fn sphere(p: vec3f, d: vec3f, hit: Hit) -> vec3f {
         let f = (index-1.0)/(index+1.0);
         let fresnel = mix(f*f,1.0,edge);
         let attenuation = pow(tint,vec3f(distance*1.45));
-        let transmitted = bounce(exit_point,through,hit.index)*attenuation;
+        // At grazing incidence, round-off at the exit can make refract
+        // return a zero vector. Keep the reflected path in that case.
+        var transmitted = reflection;
+        if dot(through,through)>0.0 {
+            transmitted = bounce(exit_point,normalize(through),hit.index)*attenuation;
+        }
         // Approximate a frosted shell with thickness-dependent diffuse
         // transmission. Thin edges retain the refracted background.
         var body = transmitted;

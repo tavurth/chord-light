@@ -11,3 +11,15 @@ fn segment_candidates(a: vec3f, b: vec3f, half: vec3f, group: u32) -> vec4u {
          & game.bins[(span+hi.y)*MASK_GROUPS+group] & game.bins[(2u*span-1u-lo.y)*MASK_GROUPS+group]
          & game.bins[(2u*span+hi.z)*MASK_GROUPS+group] & game.bins[(3u*span-1u-lo.z)*MASK_GROUPS+group];
 }
+
+// A candidate lies in n.p <= h. Intersect the segment with that
+// half-space before binning it. Only shorten the box used for lookup.
+// Both ends outside have already been rejected. Keep near-parallel rays.
+fn clipped_candidates(o: vec3f, end: vec3f, d: vec3f, half: vec3f, upper_y: f32, group: u32) -> vec4u {
+    let h = upper_y+0.0001;
+    let t = (h-o.y)/select(d.y,1.0,abs(d.y)<1e-7);
+    let crossing = o+t*d;
+    let a = select(o,crossing,o.y>h && d.y < -1e-7);
+    let b = select(end,crossing,end.y>h && d.y > 1e-7);
+    return segment_candidates(a,b,half,group);
+}

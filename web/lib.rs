@@ -35,8 +35,32 @@ const KEYS: &[KeyCode] = &[
 thread_local! {
     static GAME: RefCell<Game> = RefCell::new(Game::default());
     static FRAME: RefCell<frame::Uniforms> = RefCell::new(frame::EMPTY);
+    static CLOUD: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static TILE: Vec<u8> = game::glaze::tile();
     static SHADER: String = format!("{}\n{}", include_str!("../src/gpu/screen.wgsl"), frame::shader());
+}
+
+// JS copies the sparse file in and uploads the decoded volume once.
+#[no_mangle]
+pub fn cloud_input(len: usize) -> *mut u8 {
+    CLOUD.with_borrow_mut(|data| {
+        data.resize(len, 0);
+        data.as_mut_ptr()
+    })
+}
+
+#[no_mangle]
+pub fn cloud_decode() -> *const u8 {
+    CLOUD.with_borrow_mut(|data| {
+        let Some(volume) = game::clouds::unpack(data) else { return std::ptr::null() };
+        *data = volume;
+        data.as_ptr()
+    })
+}
+
+#[no_mangle]
+pub fn cloud_release() {
+    CLOUD.with_borrow_mut(|data| *data = Vec::new());
 }
 
 #[no_mangle]

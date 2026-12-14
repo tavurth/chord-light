@@ -6,7 +6,7 @@
 
 How much light transport can a renderer reuse? Compare a scalar reference
 with cached light, bundles of rays and an interactive GPU preview.
-Then walk into a room of mirrors and change the ray budget as you play.
+Kick balls into a room of mirrors and walk through a cloud shaped like the Stanford Bunny.
 
 ![Mirror room at six bounces](docs/figures/mirrors.png)
 
@@ -230,7 +230,9 @@ conservative bound and performs its own exact test on every survivor.
 
 * The [arena](src/game/frame.rs) builds 3 KiB of masks per draw for up
   to 256 balls. The [GPU](src/shared/segments.wgsl) reads them 128 bits
-  at a time and tests IDs in order. Statue bounds go through the existing
+  at a time and tests IDs in order. It clips the lookup segment to the
+  highest occupied point, keeping the original ray for intersections.
+  Statue bounds go through the existing
   sphere test before distance marching.
 * The [CPU comparison](src/benchmarks/gallery.rs) uses one 32-bit word
   per bin for spheres and rotated panels. It uses camera tiles for the
@@ -243,6 +245,88 @@ cargo run --locked --release -- --segments target/chordlight 256 16
 cargo test --locked --release -- reflected_paths_match_full_scan
 cargo test --locked --release --features gpu -- shared_interior --nocapture
 ```
+
+## Walk through the clouds
+
+![The Stanford Bunny under three viewing and lighting conditions](docs/figures/cloud-gpu-strip.png)
+
+On the [web](https://tavurth.github.io/chord-light/), select **Play arena**.
+In the native viewer press **G**. Walk through the white rabbit to the
+right of the goal. Press **J** to visit four more in the gallery, or
+back up with **S** through the mirror room. Both players and balls pass
+through the clouds. Mirrors and glass can send a ray through them again.
+
+The [solver](src/cpu/streams.rs) samples the two angular dimensions of
+incoming light in 26 directions at each occupied 3D location. For a
+neutral cloud, it solves three sky patterns together, one per colour
+channel. The [camera](src/gpu/cloud.wgsl) can move and change the colour
+and strength of those patterns without repeating the eight scattering
+orders. A coloured medium needs separate colour responses. Changing
+the density, material or set of sky patterns requires a new bake.
+
+```sh
+cargo run --locked --release -- --streams target/chordlight 384
+cargo run --locked --release -- --cloud target/chordlight 640
+cargo run --locked --release --features gpu -- --cloud-gpu target/chordlight 640
+cargo run --locked --release --features gpu -- --bake-cloud target/chordlight
+```
+
+The first command rotates the sky and camera independently. The next
+two draw the experimental cloud on CPU and GPU. The last regenerates
+the arena volume with 28% of the experimental extinction. The game
+loads the copy in [docs/models](docs/models/LICENSE.txt). Its 4,278,744
+bytes contain one occupancy bit per voxel and eight bytes per stored
+sample. All five rabbits share a single 16 MiB texture at runtime.
+
+The [arena shader](src/game/clouds.wgsl) clips the march to the occupied
+part of the ray using four horizontal bands. It fetches four samples
+together and composites them in order. The gallery test compares against
+a full march. Moving lights use an approximation at the mean absorption
+depth. See [the arena results](https://tavurth.github.io/chord-light/#five-clouds-in-the-arena)
+for timings including reflections and glass.
+
+## Two-way transport through a volume
+
+```sh
+cargo run --locked --release -- --operators target/chordlight 384
+cargo test --locked --release operators
+```
+
+The [experiment](src/benchmarks/operators.rs) moves a glowing ring through
+the Stanford Bunny and the [Marcus Aurelius scan](docs/models/roman-LICENSE.txt)
+and changes illumination at both ends. It writes a PNG strip and per-update
+CSV for each view. The strip shows individual draws. The terminal reports
+medians over eleven changes after one warmup. The three methods rotate
+order. Image output and error checks are outside the timings.
+
+Each pixel has a fixed chord of 128 samples. The [solver](src/cpu/operators.rs)
+keeps two opposite streams of RGB light. A region has front and back
+reflectance and reciprocal transmission. If the back of region A reflects
+a fraction a and the front of B reflects b, each round trip retains ab.
+The total contribution scales by 1/(1 − ab) per channel. The model assumes
+loss or escape. It excludes perfectly trapped cavities.
+
+We merge adjacent regions in a balanced tree, then pass sensitivities
+back down to find the gain from each possible light depth to the eye.
+The tree can now be discarded. Each ray keeps its boundary response,
+a 128-bit mask and gains for the distinct gaps. Moving a sheet within
+empty space leaves its gain unchanged. Counting the occupied bits up to
+the sheet gives its address, including inside disconnected shapes.
+
+The control solves every layer from back to front. A second control uses
+the same occupancy masks as the lookup and skips vacuum. Both must agree
+exactly. The benchmark reports the largest per-frame linear RGB RMSE and
+largest absolute channel difference from the sweep. The setup comparison
+uses packing for both sparse methods and charges the hierarchy to the
+lookup. Response bytes include masks, offsets, roots, tile descriptors
+and gains. The input volume, sampled columns, reference material IDs,
+temporary tree and output image are separate.
+
+The two-stream model allows repeated reflections along one chord.
+It cannot scatter sideways into another ray. The material coefficients
+are illustrative. Changing geometry, material or camera rays requires
+rebuilding the affected responses. These CPU timings describe relighting
+in this experiment. The playable arena uses a separate GPU solver.
 
 ## Mirror gallery
 
@@ -770,7 +854,7 @@ For the current court, jade gallery and glass views, run
 This measures 96 balls and six primary mirror bounces at 1536 × 1536,
 with two warmups and nine timed offscreen draws for each secondary limit.
 This test uses plain jade. The [gallery table](docs/rabbits.csv) predates
-the ball masks. Run `cargo test --locked --release --features gpu -- texture_cost --ignored --nocapture`
+the ball masks and clouds. Run `cargo test --locked --release --features gpu -- texture_cost --ignored --nocapture`
 to compare the two finishes on each shape at the same camera pose.
 
 To compare reflection costs, run the fixed mirror-room view offscreen.

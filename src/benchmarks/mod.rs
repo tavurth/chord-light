@@ -1,14 +1,18 @@
 //! Offline comparisons, work measurements and PNG output.
 pub mod bundles;
+pub mod cloud;
 pub mod compare;
 pub mod gallery;
 pub mod glass;
+pub mod operators;
 pub mod setup;
 pub mod shells;
+pub mod streams;
 pub mod strip;
 #[cfg(test)]
 mod tests;
 pub mod transfer;
+mod volume_camera;
 use std::error::Error;
 use std::fs::{self, File};
 use std::io::BufWriter;

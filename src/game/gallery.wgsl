@@ -21,6 +21,7 @@ fn gradient(s: Statue, q: vec3f) -> vec3f {
     let h = vec3f(0.0078125,0,0);
     let n = vec3f(field(s,q+h)-field(s,q-h),field(s,q+h.yxy)-field(s,q-h.yxy),field(s,q+h.yyx)-field(s,q-h.yyx));
     let cs = s.material.xy;
+    if dot(n,n)==0.0 { return vec3f(0,1,0); }
     return normalize(vec3f(cs.x*n.x+cs.y*n.z,n.y,-cs.y*n.x+cs.x*n.z));
 }
 

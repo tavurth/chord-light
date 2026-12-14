@@ -7,6 +7,10 @@ struct Orb {
     centre: vec4f, // xyz, outer radius
     color: vec4f,
 }
+struct Cloud {
+    centre: vec4f, // world centre and side length
+    pose: vec4f, // yaw cosine, sine, evening light fraction, unused
+}
 struct Statue {
     centre: vec4f, // position, box width
     atlas: vec4f, // Z offset and scale within the shared volume
@@ -23,6 +27,8 @@ struct Game {
     balls: array<Ball, MAX_BALLS>,
     lights: array<Orb, LIGHT_COUNT>,
     statues: array<Statue, STATUE_COUNT>,
+    clouds: array<Cloud, CLOUD_COUNT>,
+    support: array<vec4f, 5>,
     bins: array<vec4u, 6u*AXIS_BINS*MASK_GROUPS>,
     viewport: vec4f, // pixel width, height, furthest ball Z, secondary mirror limit
 }

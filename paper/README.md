@@ -33,7 +33,7 @@ is in `docs/article.css`. The arena and cover use `docs/report.css`.
 ## Refresh the web game
 
 The checked-in Wasm module includes the arena simulation and shader text.
-Keep all three distance fields and their notices in `docs/models/` with the deployment.
+Keep all three distance fields, the sparse cloud volume and their notices in `docs/models/` with the deployment.
 The repository README explains how to regenerate them. After changing the game, shader or web adapter, run the following commands
 from the repository root. Rustup installs the target once.
 
@@ -111,7 +111,14 @@ target/release/examples/bake_bunny target/chordlight/bun_zipper.ply target/chord
 | Preview timings | `gpu_preview` | Requires the optional research mesh described in the root README |
 | Arena, facets and torus | `viewer_frames` | Offscreen sRGB images, 768 square |
 | Surface texture | `texture_cost` | Two runs, 18 timed pairs per setting per run after three warmup pairs. The [raw samples](../docs/finish-samples.csv) preserve pair order. The names rabbit, roman and bust correspond to the Stanford Bunny, Marcus Aurelius and Selene. |
+| Directional scattering | `--streams target/chordlight 384` | One warmup and five rotated skies. The [bust samples](../docs/roman-26-streams.csv) show relighting in isolation. |
+| Cloud | `--cloud-gpu target/chordlight 640` with `--features gpu` | Each strip caption is a median of nine individual submissions after the batch trials. The orbit includes the uniform write and uses four warmups and 32 timed submissions. We read back every fourth view outside the timer. |
 | Mirror timing | `mirror_cost` | Fixed pose, nine samples after two warmups per setting |
+
+The isolated cloud measurements use the denser experimental field. The game ships
+a separate, more translucent bake. Run `cargo run --locked --release --features gpu -- --bake-cloud docs/models`
+to regenerate it. Rebuilding the site or starting the game does not run this bake.
+The original mirror, gallery and finish tables predate the clouds.
 
 See the [implementation guide](../README.md) for full commands and
 error definitions. Run timed tests separately. The comparison jobs

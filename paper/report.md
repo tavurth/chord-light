@@ -6,7 +6,7 @@ The missing work was on the far side of the glass. A single camera ray can split
 
 Chordlight asks which part of a light path we can compute once and which part we must follow again. We start with a room whose walls remember light, add mirrors that make direction matter, then follow a ray into a translucent solid where it can lose its direction entirely.
 
-In the arena a player can kick a ball into a room of mirrors. At six bounces the empty room took 1.37 ms to draw and 24 balls took 2.93 ms. This revision adds a gallery of statues and a way to reject moving objects in groups. With 96 balls, that change cut a native mirror draw from 10.00 to 5.17 ms on an Apple M4 Max.
+At six bounces the mirror room took 1.37 ms to draw empty and 2.93 ms with 24 balls. Rejecting balls in groups cut a later 96-ball draw from 10.00 to 5.17 ms on an Apple M4 Max. Finally, we turned the Stanford Bunny into a cloud the player can walk through.
 
 **Keywords** · light transport, ray bundles, participating media, radiance caching, real-time rendering
 
@@ -250,6 +250,50 @@ Press **J** to visit the gallery. **V** cycles through the rabbit, [Marcus Aurel
 
 We held the camera fixed at 1536 × 1536 with 96 balls and six camera bounces on the M4 Max. We alternated which finish went first, discarded three warmup pairs per setting and pooled 18 pairs from each of two runs. Each column gives the median of 36 complete offscreen draws. Painting Marcus changed the median by $-0.062$ ms at two secondary bounces and +0.102 ms at six. With differences this small, run-to-run variation matters.
 
+# When light turns sideways
+
+Put a lamp behind one ear of a rabbit. Can it light the other ear? A calculation confined to one line through the head has no way to move light sideways.
+
+We tried that simpler calculation first. Each layer transmits light and reflects some back. If the two facing surfaces reflect fractions $a$ and $b$, each round trip multiplies the remaining light by $ab$. Summing the series gives $1/(1-ab)$ when $ab<1$. We can join adjacent layers, then join the results until a single response describes the whole line. Moving a light along that line is cheap. Moving the camera changes the line.
+
+## A response at each voxel
+
+Now let light travel along the axes, face diagonals and body diagonals of a cube. That gives 26 directions. We sample three coordinates of position and two of direction. At each occupied voxel we average the incoming light with angular weights, multiply by the scattering albedo and send the result out in every direction on the next sweep. Empty stretches transmit the light unchanged.
+
+[[roman-orbit-streams | Marcus Aurelius in a scattering medium. First the camera turns, then the light turns. The captions time the CPU camera pass only. Scan by Musée Saint-Raymond and IMA Solutions (CC0).]]
+
+For a fixed material, doubling the incident light doubles the scattered field. We can solve once for each incident direction and add the responses with new weights. Each of the bust’s 105,288 occupied voxels stores 26 RGB responses. The whole set occupies 31.3 MiB.
+
+On the M4 Max, baking those responses took 364 ms. Changing the light took **0.307 ms** against **12.799 ms** for a fresh six-order solve. These are CPU medians over five skies. Drawing the lit volume at 384 × 384 took another 1.00 ms across five camera angles. The largest absolute channel difference between the two fields was below 0.000001. Both methods use the same angular approximation.
+
+# A rabbit you can walk through
+
+Walk towards the white rabbit to the right of the goal. The markings on the wall fade. Keep walking and they come back. Light scattered towards your eye replaces the light lost along the path through the cloud.
+
+[[cloud-gpu-strip | A cloud shaped from the Stanford Bunny. First the eye moves, then the sky changes. Each panel is a separate 640 × 640 offscreen draw on Metal.]]
+
+We perturbed the rabbit’s distance field with four scales of noise. The resulting cloud fills 502,408 voxels. We kept all 26 directions and eight scattering orders. How many responses do we need to store if the sky only changes between daylight and evening?
+
+Three suffice here. We chose a sky gradient and two broad sun patterns. The cloud scatters every colour equally, so a single solve can carry one pattern in each colour channel. The renderer assigns colours later. Since the opacity stays fixed, it can even wait until the end of a camera ray before mixing the three contributions.
+
+On the M4 Max the CPU bake took 91 ms. Packing and uploading the 16 MiB texture took 12 ms. With the eye and sky changing together, 32 draws took a median **0.447 ms** each, including the uniform update, submission and wait. We excluded readback and display. Across eight checked angles, the largest linear RGB root mean square error against the CPU camera rounded to 0.000081. The GPU uses half-precision texels and hardware filtering.
+
+Changing the camera leaves the three responses intact. Changing the density, the scattering properties or the set of sky patterns calls for a new solve. A material that scatters red and blue differently would also need separate colour responses for each pattern.
+
+# Five clouds in the arena
+
+Walk through the rabbit on the court and look back. The cloud stays put, but the distance you see through it changes with every step. Press **J** to reach the other four. In a mirror, a single line of sight can cross the same cloud several times.
+
+[[cloud-court cloud-gallery | The court and the far gallery. All five clouds share one texture. Stanford Bunny courtesy of the Stanford University Computer Graphics Laboratory.]]
+
+The arena uses 28% of the experiment’s extinction so that a player inside the cloud can still see the ball. We recomputed the scattering with the same grid, 26 directions and eight orders. Players and balls pass straight through. For moving lights we approximate the glow by splitting it at the mean depth of absorption. The lights do not change the baked scattering.
+
+## How much of the box is empty?
+
+The ears occupy a narrow part of the cube. At load time we divide the volume into four horizontal bands and bound the occupied texels in each, allowing for the reach of trilinear filtering. A ray can skip everything before the first possible contribution and after the last. We keep the original sample positions, fetch four texels together and accumulate them in order. The gallery test image matched the full march pixel for pixel.
+
+In separate runs on the M4 Max, the median court draw fell from **3.90 to 3.24 ms**. The gallery fell from **21.39 to 14.29 ms** and the view towards glass from **26.11 to 16.30 ms**. These are complete offscreen draws at 1536 × 1536 with 96 balls, plain surfaces, six camera bounces and two secondary bounces. Each median covers nine draws after two warmups, from CPU submission through GPU completion. Browser frame intervals also include presentation and scheduling.
+
 # Reproducing the experiments
 
 The standalone package is **chordlight**. Its built-in scenes require no model downloads. Run these commands from the repository root with Rust and Cargo installed. A comparison strip needs a system TrueType font. Set `CORNELL_FONT` to a font path if automatic discovery fails.
@@ -260,10 +304,13 @@ cargo test --locked --release --features gpu
 cargo run --release -- --compare target/chordlight 768 256
 cargo run --release -- --bundles target/chordlight 768 256
 cargo run --release -- --transfer --shells target/chordlight 768 256
+cargo run --release -- --operators target/chordlight 384
+cargo run --release -- --streams target/chordlight 384
+cargo run --release --features gpu -- --cloud-gpu target/chordlight 640
 cargo run --release --features gpu -- --spin --shells --uncapped
 ~~~
 
-Use version 1.0.0 for the original mirror table. At `6be6aa5` use `shared_interior` for classification and `gallery_cost` for the rabbits. Compare `mirror_cost` at `00092a3` and `cdce50f` for the masks. Use `texture_cost` and `viewer_frames` in this revision for finishes and images. Run separately.
+Use version 1.0.0 for the original mirror table. At `6be6aa5` use `shared_interior` for classification and `gallery_cost` for the rabbits. Compare `mirror_cost` at `00092a3` and `cdce50f` for the masks. Use `texture_cost` at `7e37a65` for finishes. Run `viewer_frames` in this revision for cloud images. Run separately.
 
 ~~~sh
 cargo test --release --features gpu mirror_cost -- --ignored --nocapture

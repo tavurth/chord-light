@@ -45,6 +45,25 @@ impl Court {
             mag_filter: FilterMode::Linear,
             ..Default::default()
         });
+        let packed =
+            std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/models/stanford-bunny.cloud"))
+                .expect("missing Stanford Bunny cloud");
+        let cloud = device.create_texture_with_data(
+            queue,
+            &TextureDescriptor {
+                label: Some("Bunny cloud sky responses"),
+                size: Extent3d { width: edge, height: edge, depth_or_array_layers: edge },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D3,
+                format: TextureFormat::Rgba16Float,
+                usage: TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            util::TextureDataOrder::LayerMajor,
+            &super::clouds::unpack(&packed).expect("invalid Stanford Bunny cloud"),
+        );
+        let cloud_view = cloud.create_view(&Default::default());
         let tile = device.create_texture_with_data(
             queue,
             &TextureDescriptor {
@@ -78,6 +97,7 @@ impl Court {
                 BindGroupEntry { binding: 2, resource: BindingResource::Sampler(&sampler) },
                 BindGroupEntry { binding: 3, resource: BindingResource::TextureView(&tile_view) },
                 BindGroupEntry { binding: 4, resource: BindingResource::Sampler(&repeat) },
+                BindGroupEntry { binding: 5, resource: BindingResource::TextureView(&cloud_view) },
             ],
         });
         Self { pipeline, group, state }

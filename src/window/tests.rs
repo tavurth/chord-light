@@ -49,6 +49,23 @@ fn viewer_frames() {
     let mut game = game::Game::default();
     court.draw(device, queue, &target, size, &game);
     let opening = save("game");
+    let mut walk = game::Game::with_balls(3);
+    walk.key(KeyCode::KeyD, true);
+    for _ in 0..7 {
+        walk.advance(0.1);
+    }
+    walk.release();
+    walk.key(KeyCode::KeyW, true);
+    for _ in 0..19 {
+        walk.advance(0.1);
+    }
+    court.draw(device, queue, &target, size, &walk);
+    assert!(opening != save("cloud-inside"));
+    for _ in 0..6 {
+        walk.advance(0.1);
+    }
+    court.draw(device, queue, &target, size, &walk);
+    assert!(opening != save("cloud-beyond"));
     let mut moving = game::Game::default();
     for _ in 0..30 {
         moving.advance(0.1);
@@ -99,6 +116,13 @@ fn viewer_frames() {
     mirrored.key(KeyCode::KeyV, true);
     court.draw(device, queue, &target, size, &mirrored);
     let gallery = save("gallery");
+    // Compare the occupied bounds with a full-box march, using the
+    // same shader for both to isolate coverage from compiler rounding.
+    let original = game::clouds::SUPPORT.replace([[0.; 4], [1.; 4], [0.; 4], [1.; 4], [0.; 4]]);
+    court.draw(device, queue, &target, size, &mirrored);
+    let full = save("gallery-full");
+    game::clouds::SUPPORT.set(original);
+    assert!(gallery == full, "bounds skipped a nonempty sample");
     assert_ne!(bust, gallery);
     assert_ne!(painted, gallery);
     assert_ne!(six, gallery);

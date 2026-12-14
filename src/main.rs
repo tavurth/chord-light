@@ -15,6 +15,27 @@ use std::{error::Error, path::Path};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1).collect::<Vec<_>>();
+    #[cfg(feature = "gpu")]
+    if args.first().is_some_and(|arg| arg == "--bake-cloud") {
+        if args.len() != 2 {
+            return Err("usage: chordlight --bake-cloud output_dir".into());
+        }
+        return benchmarks::cloud::bake_game(Path::new(&args[1]));
+    }
+    if args.first().is_some_and(|a| matches!(a.as_str(), "--operators" | "--streams" | "--cloud" | "--cloud-gpu")) {
+        if args.len() > 3 {
+            return Err("usage: chordlight [--operators|--streams|--cloud|--cloud-gpu] [output_dir [size]]".into());
+        }
+        let out = args.get(1).map_or("target/chordlight", String::as_str);
+        let size = args.get(2).map(|s| s.parse()).transpose()?.unwrap_or(384);
+        let experiment = match args[0].as_str() {
+            "--streams" => benchmarks::streams::run,
+            "--cloud" => return benchmarks::cloud::run(Path::new(out), size, false),
+            "--cloud-gpu" => return benchmarks::cloud::run(Path::new(out), size, true),
+            _ => benchmarks::operators::run,
+        };
+        return experiment(Path::new(out), size);
+    }
     let uncapped = args.iter().any(|s| s == "--uncapped");
     args.retain(|s| s != "--uncapped");
     let mut args = args.into_iter().peekable();

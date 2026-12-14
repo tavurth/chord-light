@@ -1,6 +1,7 @@
 //! Identical camera, material data and WGSL for desktop and web.
 use super::{
     arena::{MAX, MIN},
+    clouds::CLOUDS,
     gallery, lights, Finish, Game, BAR, BOUNDS, GOAL,
 };
 #[cfg(not(target_arch = "wasm32"))]
@@ -13,7 +14,9 @@ const _: () = assert!(MAX % 128 == 0);
 
 const LIGHT_OFFSET: usize = 6 + 2 * MAX;
 const STATUE_OFFSET: usize = LIGHT_OFFSET + 2 * lights::COUNT;
-const MASKS: usize = STATUE_OFFSET + 3 * gallery::STATUES.len();
+const CLOUD_OFFSET: usize = STATUE_OFFSET + 3 * gallery::STATUES.len();
+const SUPPORT: usize = CLOUD_OFFSET + 2 * CLOUDS.len();
+const MASKS: usize = SUPPORT + 5;
 const VIEWPORT: usize = MASKS + segments::ROWS * (MAX / 128);
 pub(crate) type Uniforms = [[f32; 4]; VIEWPORT + 1];
 
@@ -60,6 +63,11 @@ impl Game {
             data[STATUE_OFFSET + 3 * i + 1] = [s.model as f32 * scale, scale, 0., 0.];
             data[STATUE_OFFSET + 3 * i + 2] = [s.yaw.cos(), s.yaw.sin(), material, gallery::RADIUS * s.size];
         }
+        for (i, cloud) in CLOUDS.iter().enumerate() {
+            data[CLOUD_OFFSET + 2 * i] = cloud.centre.extend(cloud.size).to_array();
+            data[CLOUD_OFFSET + 2 * i + 1] = [cloud.yaw.cos(), cloud.yaw.sin(), cloud.dusk, 0.];
+        }
+        data[SUPPORT..MASKS].copy_from_slice(&super::clouds::SUPPORT.get());
         let bounds = self
             .balls
             .iter()
@@ -101,16 +109,18 @@ fn moving_balls_survive_packed_masks() {
 
 pub(crate) fn shader() -> String {
     format!(
-        "const MAX_BALLS: u32 = {MAX}u;\nconst AXIS_BINS: u32 = {}u;\nconst LIGHT_COUNT: u32 = {}u;\nconst STATUE_COUNT: u32 = {}u;\nconst PI: f32 = {};\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+        "const MAX_BALLS: u32 = {MAX}u;\nconst AXIS_BINS: u32 = {}u;\nconst LIGHT_COUNT: u32 = {}u;\nconst STATUE_COUNT: u32 = {}u;\nconst CLOUD_COUNT: u32 = {}u;\nconst PI: f32 = {};\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         segments::BINS,
         lights::COUNT,
         gallery::STATUES.len(),
+        CLOUDS.len(),
         std::f32::consts::PI,
         include_str!("court.wgsl"),
         include_str!("../shared/segments.wgsl"),
         include_str!("lights.wgsl"),
         include_str!("balls.wgsl"),
         include_str!("gallery.wgsl"),
+        include_str!("clouds.wgsl"),
         include_str!("mirrors.wgsl"),
         include_str!("panel.wgsl")
     )

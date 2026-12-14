@@ -55,16 +55,26 @@ impl Timer {
     }
 
     pub fn measure(&self, name: &str, passes: &Passes, full: bool) -> f64 {
+        self.measure_batch(name, if full { 8 } else { 32 }, |encoder, first, end| {
+            passes.encode(encoder, full, first, end)
+        })
+    }
+
+    pub fn measure_batch(
+        &self,
+        name: &str,
+        count: usize,
+        encode: impl Fn(&mut CommandEncoder, Option<&QuerySet>, Option<&QuerySet>),
+    ) -> f64 {
         let mut gpu = Vec::new();
         let mut wall = Vec::new();
         let mut singles = Vec::new();
-        let count = if full { 8 } else { 32 };
         let set = self.stamps.as_ref().map(|(set, _)| set);
         for batch in 0..11 {
             let start = Instant::now();
             let mut encoder = self.device.create_command_encoder(&Default::default());
             for i in 0..count {
-                passes.encode(&mut encoder, full, set.filter(|_| i == 0), set.filter(|_| i == count - 1));
+                encode(&mut encoder, set.filter(|_| i == 0), set.filter(|_| i == count - 1));
             }
             if let Some((set, buffer)) = &self.stamps {
                 encoder.resolve_query_set(set, 0..2, buffer, 0);
@@ -88,7 +98,7 @@ impl Timer {
         for _ in 0..9 {
             let start = Instant::now();
             let mut encoder = self.device.create_command_encoder(&Default::default());
-            passes.encode(&mut encoder, full, None, None);
+            encode(&mut encoder, None, None);
             self.queue.submit([encoder.finish()]);
             self.device.poll(PollType::wait_indefinitely()).unwrap();
             singles.push(start.elapsed().as_secs_f64() * 1e3);

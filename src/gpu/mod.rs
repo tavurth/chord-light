@@ -1,5 +1,6 @@
 //! One filtered 3D lookup per eligible pixel of a rasterized mesh.
 //! A benchmark of the first scattered term, without specular paths.
+pub(crate) mod cloud;
 mod pipeline;
 mod preview;
 mod timing;

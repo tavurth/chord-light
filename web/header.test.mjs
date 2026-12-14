@@ -58,6 +58,12 @@ function setup(mode,{touch=false,dpr=1}={}) {
           state.mips = (state.mips ?? 0) + 1;
           return;
         }
+        if (layout.bytesPerRow === 8*128) {
+          assert.equal(data.length,8*128**3);
+          assert.deepEqual([...size],[128,128,128]);
+          state.cloud = true;
+          return;
+        }
         assert.equal(data.length,3*128**3);
         assert.equal(layout.bytesPerRow,128);
         assert.equal(size[2],384);
@@ -117,14 +123,15 @@ const reduced = setup('reduced');
 await reduced.visible(true);
 assert.equal(reduced.requests,0);
 await reduced.elements.launch.onclick({pointerType:'touch'});
-assert.equal(reduced.requests,4);
-assert.deepEqual(reduced.files,['arena.wasm','models/stanford-bunny.sdf','models/roman.sdf','models/bust.sdf']);
+assert.equal(reduced.requests,5);
+assert.ok(reduced.cloud);
+assert.deepEqual(reduced.files,['arena.wasm','models/stanford-bunny.cloud','models/stanford-bunny.sdf','models/roman.sdf','models/bust.sdf']);
 assert.ok(!reduced.document.pointerLockElement);
 
 const denied = setup('denied');
 const preview = denied.visible(true);
 await Promise.all([preview,denied.elements.launch.onclick()]);
-assert.equal(denied.requests,4);
+assert.equal(denied.requests,5);
 assert.ok(denied.elements.cover.hidden && !denied.document.pointerLockElement);
 denied.tick(10);
 const drag = {pointerId:2,button:0,clientX:30,clientY:30};
@@ -246,7 +253,7 @@ assert.equal(cadence.textContent,'');
 state.elements['close-game'].onclick();
 assert.ok(!cover.hidden && !state.elements.player.hidden && state.elements.player.inert);
 await launch.onclick();
-assert.equal(state.requests,4);
+assert.equal(state.requests,5);
 state.lose('simulated device loss');
 await new Promise(resolve => setImmediate(resolve));
 assert.ok(!fallback.hidden && !cover.hidden && state.elements.player.hidden);

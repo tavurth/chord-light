@@ -1,6 +1,7 @@
 //! A first-person kick arena with a fixed simulation clock.
 mod arena;
 mod camera;
+pub(crate) mod clouds;
 pub(crate) mod frame;
 pub(crate) mod gallery;
 pub(crate) mod glaze;

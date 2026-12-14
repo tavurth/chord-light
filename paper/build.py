@@ -11,6 +11,10 @@ HERE = Path(__file__).resolve().parent
 DOCS = HERE.parent / "docs"
 SOURCE = (HERE / "report.md").read_text(encoding="utf-8")
 ALT = {
+    "cloud-gpu-strip": "A rabbit formed of white cloud, then seen from the side and lit by a warm evening sky",
+    "cloud-court": "A white rabbit floats to the right of the goal among the balls",
+    "cloud-gallery": "Two translucent cloud rabbits in front of a cobalt statue and its reflections",
+    "roman-orbit-streams": "Three views of Marcus Aurelius showing the effects of camera rotation and a change in lighting",
     "lights": "Jade and clear balls lit by orange and violet moving lights",
     "mirrors": "Six reflections in the mirror room",
     "base-strip": "Four Cornell box renders with different light transport methods",
@@ -133,7 +137,9 @@ def figure(names, caption, number, web):
         return (f'<figure><div class="{mode}">{"".join(items)}</div>'
                 f'<figcaption><b>Fig. {number:02}</b> {escape(caption)}</figcaption></figure>')
     width = "0.47" if len(paths) == 2 else ("0.50" if names == "glass-indices" else "1")
-    if names == "game slider":
+    if names in {"lights mirrors", "cloud-court cloud-gallery"}:
+        width = "0.42"
+    elif names == "game slider":
         width = "0.39"
     elif names in {"jade-gallery glass-rabbit", "painted roman"}:
         width = "0.32"

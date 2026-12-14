@@ -29,9 +29,10 @@
   async function init() {
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) throw new Error('No WebGPU adapter available');
-    const [response,...models] = await Promise.all([
-      fetch('arena.wasm'),fetch('models/stanford-bunny.sdf'),fetch('models/roman.sdf'),fetch('models/bust.sdf')
+    const [response,cloudFile,...models] = await Promise.all([
+      fetch('arena.wasm'),fetch('models/stanford-bunny.cloud'),fetch('models/stanford-bunny.sdf'),fetch('models/roman.sdf'),fetch('models/bust.sdf')
     ]);
+    if (!cloudFile.ok) throw new Error('Missing cloud volume');
     if (models.some(m => !m.ok)) throw new Error('Missing gallery distance field');
     if (!response.ok) throw new Error('Missing arena.wasm');
     const {instance} = await WebAssembly.instantiate(await response.arrayBuffer());
@@ -72,6 +73,20 @@
       usage:GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
     });
     device.queue.writeTexture({texture:volume},field,{bytesPerRow:size,rowsPerImage:size},[size,size,size*models.length]);
+    const cloud = device.createTexture({
+      dimension:'3d', size:[size,size,size], format:'rgba16float',
+      usage:GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
+    });
+    const packed = new Uint8Array(await cloudFile.arrayBuffer());
+    if (packed.length < size**3/8 || packed.length > size**3*8 + size**3/8) {
+      throw new Error('Invalid cloud file size');
+    }
+    bytes(g.cloud_input(packed.length),packed.length).set(packed);
+    const cloudPtr = g.cloud_decode();
+    if (!cloudPtr) throw new Error('Invalid cloud volume');
+    device.queue.writeTexture({texture:cloud},bytes(cloudPtr,size**3*8),
+      {bytesPerRow:size*8,rowsPerImage:size},[size,size,size]);
+    g.cloud_release();
     const sampler = device.createSampler({minFilter:'linear',magFilter:'linear'});
     const edge = g.tile_size(), levels = g.tile_levels();
     const tile = device.createTexture({
@@ -90,7 +105,7 @@
     const group = device.createBindGroup({
       layout:pipeline.getBindGroupLayout(0), entries:[
         {binding:0,resource:{buffer}}, {binding:1,resource:volume.createView()}, {binding:2,resource:sampler},
-        {binding:3,resource:tile.createView()}, {binding:4,resource:tiled}
+        {binding:3,resource:tile.createView()}, {binding:4,resource:tiled}, {binding:5,resource:cloud.createView()}
       ]
     });
     context.configure({device,format,viewFormats:[srgb],alphaMode:'opaque'});
