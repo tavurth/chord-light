@@ -9,7 +9,7 @@ a{color:inherit;text-underline-offset:.22em}
 :focus-visible{outline:3px solid #eb7448;outline-offset:5px}
 header{--inset:27%;position:relative;isolation:isolate;background:#071921;color:#fbfaf6}
 header::before,#player[inert]{position:absolute;inset:0 0 0 var(--inset);width:auto;height:100%}
-header::before{content:"";z-index:-1;pointer-events:none;background:url(figures/arena.png) center / cover no-repeat}
+header::before{content:"";z-index:-1;pointer-events:none;background:url(figures/arena.webp) center / cover no-repeat}
 #cover{position:relative;z-index:1;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;
   background:linear-gradient(90deg,#071921 27%,rgba(7,25,33,.9) 35%,rgba(7,25,33,.50) 48%,transparent 63%),
     linear-gradient(180deg,rgba(3,13,21,.83),transparent 26%,transparent 74%,rgba(3,13,21,.74))}

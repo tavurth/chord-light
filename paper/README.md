@@ -13,7 +13,7 @@ figures, downloadable tables, a fixed-pose comparison and a playable header.
 ## Rebuild both editions
 
 Run `python3 paper/build.py` from the repository root. Use Python 3.10+
-and Pandoc 3.8+ with pdfLaTeX, Times text metrics, Latin Modern Mono,
+and Pandoc 3.8+ with `cwebp`, ImageMagick 7 (`magick`), pdfLaTeX, Times text metrics, Latin Modern Mono,
 geometry, graphicx, booktabs, titlesec, fancyhdr, parskip, microtype
 and hyperref. No network, GPU or Rust build is required. The local
 template follows the Openwork title, byline, headings and page style.
@@ -29,6 +29,15 @@ separate 1536-square draws of the same pose.
 
 The web-only `{{ray}}` illustration comes from `ray.html`. The reading layout
 is in `docs/article.css`. The arena and cover use `docs/report.css`.
+
+The PNGs are the lossless originals. The site displays WebP copies at
+quality 90 and links each figure to its PNG. The PDF embeds full-size
+JPEG copies at quality 91 with 4:4:4 sampling. Use the originals for pixel
+comparisons. The build creates JPEGs only in its temporary directory.
+
+Run `python3 paper/build.py --publication 3.2` to write just
+`target/publication/chordlight-v3.2.pdf` with the preprint label.
+This leaves the site PDF, website and citation metadata unchanged.
 
 ## Refresh the web game
 

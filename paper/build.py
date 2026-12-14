@@ -1,4 +1,5 @@
-"""Build both editions with Python 3, Pandoc 3 and pdfLaTeX."""
+"""Build both editions with Pandoc, pdfLaTeX, cwebp and ImageMagick."""
+import argparse
 import csv
 from html import escape
 from pathlib import Path
@@ -112,7 +113,8 @@ def image_tag(name, path, *, repeat=False):
     with (DOCS / path).open("rb") as f:
         width, height = struct.unpack(">II", f.read(24)[16:])
     alt = "" if repeat else escape(ALT[name])
-    return f'<img src="{path}" width="{width}" height="{height}" alt="{alt}" loading="lazy">'
+    preview = Path(path).with_suffix(".webp")
+    return f'<img src="{preview}" width="{width}" height="{height}" alt="{alt}" loading="lazy">'
 
 
 def figure(names, caption, number, web):
@@ -156,6 +158,7 @@ def figure(names, caption, number, web):
         width = "0.39"
     elif names in {"jade-gallery glass-rabbit", "painted roman"}:
         width = "0.32"
+    paths = [f"figures/{name}.jpg" for name in images]
     line = r"\hspace{0.02\linewidth}".join(r"\includegraphics[width=" + width + r"\linewidth]{" + p + "}" for p in paths)
     return (r"\begin{center}" + line + r"\end{center}" + "\n" +
             r"\figtext{Figure " + str(number) + ". " + caption + "}")
@@ -196,13 +199,33 @@ def render(web):
     return template.replace("%REPORT%", body)
 
 
-def pdf():
+def previews():
+    # Keep the PNGs as the full-resolution, lossless comparison targets.
+    for src in sorted((DOCS / "figures").glob("*.png")):
+        subprocess.run(["cwebp", "-quiet", "-m", "5", "-sharp_yuv", "-q", "90",
+                        src, "-o", src.with_suffix(".webp")], check=True)
+
+
+def pdf(version=None):
+    tex = render(False)
+    output = DOCS / "chordlight.pdf"
+    if version:
+        if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
+            raise ValueError("Expected a numeric publication version such as 3.2")
+        tex = re.sub(r"Working draft after v[0-9.]+", f"Preprint v{version}", tex)
+        output = HERE.parent / "target" / "publication" / f"chordlight-v{version}.pdf"
     with tempfile.TemporaryDirectory() as work:
         source = Path(work) / "chordlight.tex"
-        source.write_text(render(False), encoding="utf-8")
+        source.write_text(tex, encoding="utf-8")
+        figures = Path(work) / "figures"
+        figures.mkdir()
+        # pdfLaTeX embeds JPEG directly. Preserve coloured edges at native resolution.
+        for name in sorted(set(re.findall(r"figures/([\w-]+)\.jpg", tex))):
+            subprocess.run(["magick", DOCS / "figures" / f"{name}.png", "-strip",
+                            "-sampling-factor", "4:4:4", "-quality", "91", figures / f"{name}.jpg"], check=True)
         for _ in range(2):
             result = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error",
-                                     "-output-directory", work, str(source)], cwd=DOCS,
+                                     "-output-directory", work, str(source)], cwd=work,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             if result.returncode:
                 raise SystemExit(result.stdout.decode(errors="replace")[-2000:])
@@ -210,11 +233,20 @@ def pdf():
         for line in log.splitlines():
             if "Overfull" in line:
                 print(line)
-        (DOCS / "chordlight.pdf").write_bytes(source.with_suffix(".pdf").read_bytes())
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(source.with_suffix(".pdf").read_bytes())
+        print(f"Wrote {output}")
 
 
 if __name__ == "__main__":
-    html = render(True)
-    pdf()
-    (DOCS / "index.html").write_text(html, encoding="utf-8")
-    print("Wrote docs/index.html and docs/chordlight.pdf")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--publication", metavar="VERSION", help="Build only a versioned PDF under target/publication")
+    args = parser.parse_args()
+    if args.publication:
+        pdf(args.publication)
+    else:
+        html = render(True)
+        previews()
+        pdf()
+        (DOCS / "index.html").write_text(html, encoding="utf-8")
+        print("Wrote docs/index.html")
