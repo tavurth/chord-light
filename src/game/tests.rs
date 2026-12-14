@@ -131,6 +131,22 @@ fn mirror_room_door_passes_players_and_balls_but_the_wall_stops_both() {
 }
 
 #[test]
+fn statue_bound_includes_the_trilinear_surface() {
+    gallery::FIELD.with_borrow(|bytes| {
+        let n = gallery::SIZE;
+        for (i, &d) in bytes.iter().enumerate() {
+            // The 0.00065 hit threshold is below R8 code 129. At least one
+            // corner of an interpolated hit must be <= 128.
+            if d <= 128 {
+                let v = Vec3::new((i % n) as f32, (i / n % n) as f32, (i / n / n) as f32);
+                let r = (v - Vec3::splat((n - 1) as f32 * 0.5)).length();
+                assert!(r + 3f32.sqrt() < gallery::RADIUS * n as f32);
+            }
+        }
+    });
+}
+
+#[test]
 fn gallery_door_and_statues_block_players_and_balls() {
     let mut game = Game::with_balls(3);
     game.player.eye.z = gallery::DOOR - 1.;
@@ -196,12 +212,7 @@ fn mirror_slider_tracks_its_own_drag_and_preserves_the_scene() {
     assert_eq!(g.bounces, MAX_BOUNCES);
 }
 
-#[test]
-#[ignore = "requires a GPU, times a fixed pose without presentation"]
-fn mirror_cost() {
-    let timer = crate::gpu::Timer::new().unwrap();
-    let (device, queue) = (&timer.device, &timer.queue);
-    let size = 1536;
+fn offscreen(device: &wgpu::Device, queue: &wgpu::Queue, size: u32) -> (Court, wgpu::TextureView) {
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: None,
@@ -213,8 +224,52 @@ fn mirror_cost() {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         view_formats: &[],
     });
-    let target = texture.create_view(&Default::default());
-    let court = Court::new(device, queue, format);
+    (Court::new(device, queue, format), texture.create_view(&Default::default()))
+}
+
+#[test]
+#[ignore = "requires a GPU, times a fixed pose without presentation"]
+fn gallery_cost() {
+    let timer = crate::gpu::Timer::new().unwrap();
+    let (device, queue) = (&timer.device, &timer.queue);
+    let size = 1536;
+    let (court, target) = offscreen(device, queue, size);
+    let mut games = [Game::default(), Game::default(), Game::default()];
+    games[1].key(KeyCode::KeyJ, true);
+    games[2].key(KeyCode::KeyJ, true);
+    games[2].look((-525., 0.));
+    for limit in [2, 4, 6] {
+        for game in &mut games {
+            game.secondary_limit = limit;
+        }
+        let mut times = [[0.; 11]; 3];
+        for round in 0..11 {
+            for j in 0..games.len() {
+                let i = (round + j) % games.len();
+                let start = std::time::Instant::now();
+                court.draw(device, queue, &target, size, &games[i]);
+                device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+                times[i][round] = start.elapsed().as_secs_f64() * 1e3;
+            }
+        }
+        for (name, t) in ["court", "gallery", "glass"].iter().zip(times.iter_mut()) {
+            t[2..].sort_by(f64::total_cmp);
+            println!(
+                "{name} {size} square, 96 balls, 6 bounces, {limit} secondary, median {:.3} ms, samples {:.3?}",
+                t[6],
+                &t[2..]
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires a GPU, times a fixed pose without presentation"]
+fn mirror_cost() {
+    let timer = crate::gpu::Timer::new().unwrap();
+    let (device, queue) = (&timer.device, &timer.queue);
+    let size = 1536;
+    let (court, target) = offscreen(device, queue, size);
     let mut g = Game::with_balls(24);
     g.look((std::f64::consts::PI / 0.0025, -60.));
     g.key(KeyCode::KeyW, true);

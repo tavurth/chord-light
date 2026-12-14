@@ -17,6 +17,11 @@ assert.equal(data.length,g.field_size()**3);
 const fieldPtr = g.field_ptr();
 new Uint8Array(g.memory.buffer,fieldPtr,data.length).set(data);
 const start = frame();
+for (const expected of [4,6,2]) {
+  g.key(14,1); // B
+  assert.equal(g.secondary_limit(),expected);
+  assert.equal(frame().at(-1),expected);
+}
 g.key(13,1); // J
 assert.ok(frame()[2] > 27);
 g.key(13,1);
@@ -33,6 +38,7 @@ for (const [width,height] of [[960,540],[375,730]]) {
 }
 g.set_bounces(0);
 assert.equal(frame()[22],1);
+assert.equal(frame().at(-1),1);
 g.set_bounces(72);
 assert.equal(frame()[22],64);
 g.set_bounces(6);

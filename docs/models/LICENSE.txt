@@ -7,7 +7,7 @@ Terms: https://graphics.stanford.edu/data/3Dscanrep/ (Please acknowledge)
 
 This file is a derived representation of the Stanford Bunny. Chordlight
 closes the scan openings, samples a signed distance field and quantizes
-the result into a 128 x 128 x 128 volume. See tools/bunny.py.
+the result into a 128 x 128 x 128 volume. See examples/bake_bunny.rs.
 
 Stanford permits research use and free redistribution with acknowledgement.
 Credit the Stanford University Computer Graphics Laboratory when publishing

@@ -7,7 +7,7 @@
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let loading, paused = reduced.matches;
   const keys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown',
-    'ArrowRight','ShiftLeft','Space','KeyM','KeyN','KeyR','KeyJ'];
+    'ArrowRight','ShiftLeft','Space','KeyM','KeyN','KeyR','KeyJ','KeyB'];
   let game, render, dragging, frame = 0, last = 0, panel = false;
   const depth = el('depth'), cadence = el('cadence');
   let visible = false, sampleStart = 0, intervals = 0;
@@ -89,6 +89,8 @@
       if (depth.max !== String(maximum)) depth.max = maximum;
       if (depth.valueAsNumber !== limit) depth.value = limit;
       if (el('depth-value').textContent !== String(limit)) el('depth-value').textContent = limit;
+      const secondary = 'Secondary ' + g.secondary_limit();
+      if (el('secondary').textContent !== secondary) el('secondary').textContent = secondary;
       device.queue.writeBuffer(buffer,0,uniforms);
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginRenderPass({colorAttachments:[{
@@ -241,6 +243,11 @@
   });
   depth.oninput = () => { game.set_bounces(depth.valueAsNumber); request(); };
   depth.onpointerup = focus;
+  el('secondary').onclick = () => {
+    game.key(keys.indexOf('KeyB'),true);
+    focus();
+    request();
+  };
   el('gallery').onclick = e => {
     if (panel) settings(false,e);
     game.key(keys.indexOf('KeyJ'),true);

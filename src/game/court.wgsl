@@ -9,7 +9,7 @@ struct Orb {
 }
 struct Statue {
     centre: vec4f, // position, box width
-    material: vec4f, // yaw cosine and sine, IOR (0 for jade), reserved
+    material: vec4f, // yaw cosine and sine, IOR (0 for jade), enclosing radius
 }
 struct Game {
     eye: vec4f,
@@ -21,7 +21,7 @@ struct Game {
     balls: array<Ball, MAX_BALLS>,
     lights: array<Orb, LIGHT_COUNT>,
     statues: array<Statue, STATUE_COUNT>,
-    viewport: vec4f, // pixel width and height
+    viewport: vec4f, // pixel width, height, furthest ball Z, secondary mirror limit
 }
 @group(0) @binding(0) var<uniform> game: Game;
 const AMBER = vec3f(1.0,0.38,0.045);

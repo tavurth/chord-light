@@ -87,7 +87,7 @@ header nav div{gap:9px}
 @media (max-width:760px){
 #player .controls{gap:4px 8px;padding:6px}
 .bounce-control{order:1}
-#depth{width:clamp(120px,48vw,240px);margin:0}
+#depth{width:clamp(88px,39vw,220px);margin:0}
 #cadence{font-size:11px;margin-inline:4px}
 #player button{font-size:12px;padding:7px}
 #pad{gap:4px}

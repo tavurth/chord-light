@@ -23,10 +23,12 @@ enum KeyCode {
     KeyN,
     KeyR,
     KeyJ,
+    KeyB,
 }
 use KeyCode::*;
-const KEYS: &[KeyCode] =
-    &[KeyW, KeyA, KeyS, KeyD, ArrowUp, ArrowLeft, ArrowDown, ArrowRight, ShiftLeft, Space, KeyM, KeyN, KeyR, KeyJ];
+const KEYS: &[KeyCode] = &[
+    KeyW, KeyA, KeyS, KeyD, ArrowUp, ArrowLeft, ArrowDown, ArrowRight, ShiftLeft, Space, KeyM, KeyN, KeyR, KeyJ, KeyB,
+];
 
 thread_local! {
     static GAME: RefCell<Game> = RefCell::new(Game::default());
@@ -87,6 +89,10 @@ pub fn key(index: usize, down: bool) {
 #[no_mangle]
 pub fn release() {
     GAME.with_borrow_mut(Game::release);
+}
+#[no_mangle]
+pub fn secondary_limit() -> u32 {
+    GAME.with_borrow(|g| g.secondary_limit)
 }
 #[no_mangle]
 pub fn score() -> usize {

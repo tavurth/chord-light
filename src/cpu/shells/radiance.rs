@@ -41,6 +41,23 @@ fn inside(bench: &Bench, i: usize) -> bool {
     depth(true) < depth(false)
 }
 
+// A connected run of surface-free cells cannot cross a closed shell.
+// Classify its first centre and reuse that answer until the next stamp.
+fn classify(bench: &Bench, grid: &Grid, cells: &mut [u32]) {
+    cells.par_chunks_mut(SIDE).enumerate().for_each(|(row, line)| {
+        let mut known = None;
+        for (x, cell) in line.iter_mut().enumerate() {
+            let i = row * SIDE + x;
+            if grid.surface_free(i) {
+                *cell = *known.get_or_insert_with(|| u32::from(inside(bench, i)));
+            } else {
+                known = None;
+                *cell = 0;
+            }
+        }
+    });
+}
+
 fn integrate(view: &View, corner: usize, samples: u32, counts: &mut Counts) -> Probe {
     let p = coords(corner, WIDTH) / SCALE - 1.;
     let mut totals = [Vec3::ZERO; BUDGETS];
@@ -77,9 +94,7 @@ impl Field {
         let mut ids = vec![u32::MAX; WIDTH.pow(3)];
         // No segment between a point and its eight probes may cross
         // a shell. The padded triangle stamp includes both cells at a tie.
-        cells.par_iter_mut().enumerate().for_each(|(i, cell)| {
-            *cell = u32::from(grid.surface_free(i) && inside(bench, i));
-        });
+        classify(bench, grid, &mut cells);
         for (i, cell) in cells.iter_mut().enumerate() {
             if *cell == 0 {
                 continue;
@@ -168,6 +183,37 @@ mod tests {
         }
         assert_eq!(field.sample(p, BOUNCES - 1), Some(Vec3::ZERO));
         assert_eq!(field.sample(Vec3::ZERO, 1), None);
+    }
+
+    #[test]
+    fn shared_interior_matches_each_independent_query() {
+        let mut triangles = Model::fixtures().triangles().unwrap();
+        let bench = Bench::new(Mesh::new(&mut triangles), 32);
+        let grid = Grid::build(&triangles);
+        let mut cells = vec![0; CELLS];
+        let mut control = cells.clone();
+        let mut times = [[0.; 9]; 2];
+        for j in 0..9 {
+            for k in 0..2 {
+                let i = (j + k) % 2;
+                let start = std::time::Instant::now();
+                if i == 0 {
+                    control.par_iter_mut().enumerate().for_each(|(i, cell)| {
+                        *cell = u32::from(grid.surface_free(i) && inside(&bench, i));
+                    });
+                } else {
+                    classify(&bench, &grid, &mut cells);
+                }
+                times[i][j] = start.elapsed().as_secs_f64() * 1e3;
+            }
+            if let Some(i) = cells.iter().zip(&control).position(|(a, b)| a != b) {
+                panic!("interior mismatch at cell {i}");
+            }
+        }
+        for (mode, t) in ["independent", "shared"].iter().zip(&mut times) {
+            t.sort_by(f64::total_cmp);
+            println!("{mode} classification {:.3} ms", t[4]);
+        }
     }
 
     #[test]

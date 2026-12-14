@@ -16,7 +16,9 @@ impl Game {
     pub(crate) fn uniforms(&self, width: u32, height: u32) -> Uniforms {
         let mut data = EMPTY;
         let size = width.min(height) as f32;
-        data[VIEWPORT] = [width as f32, height as f32, 0., 0.];
+        // Include the radii so a ball halfway through a door is visible from both sides.
+        let far_z = self.balls.iter().filter(|b| b.radius > 0.).map(|b| b.p.z + b.radius).fold(-BOUNDS.z, f32::max);
+        data[VIEWPORT] = [width as f32, height as f32, far_z, self.secondary_limit.min(self.bounces) as f32];
         data[0] = self.player.eye.extend(size).to_array();
         data[1] = self.player.forward().extend(self.target().map_or(-1., |i| i as f32)).to_array();
         data[2] = BOUNDS.extend(GOAL).to_array();
@@ -42,7 +44,7 @@ impl Game {
         }
         for (i, s) in gallery::STATUES.iter().enumerate() {
             data[STATUE_OFFSET + 2 * i] = s.centre.extend(s.size).to_array();
-            data[STATUE_OFFSET + 2 * i + 1] = [s.yaw.cos(), s.yaw.sin(), s.ior, 0.];
+            data[STATUE_OFFSET + 2 * i + 1] = [s.yaw.cos(), s.yaw.sin(), s.ior, gallery::RADIUS * s.size];
         }
         data
     }

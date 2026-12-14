@@ -26,7 +26,7 @@ fn local_light(n: vec3f, tint: vec3f) -> vec3f {
 
 // A secondary ray sees all the other balls and the same room as the camera.
 fn bounce(p: vec3f, d: vec3f, skip: u32) -> vec3f {
-    let path = trace_room(p,d,skip,min(2u,u32(game.mirrors.z)));
+    let path = trace_room(p,d,skip,u32(game.viewport.w));
     if path.hit.index < MAX_BALLS {
         let ball = game.balls[path.hit.index];
         let n = normalize(path.p-ball.centre.xyz);

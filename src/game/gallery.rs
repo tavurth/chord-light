@@ -4,6 +4,9 @@ use glam::Vec3;
 
 pub(crate) const SIZE: usize = 128;
 pub(crate) const BYTES: usize = SIZE * SIZE * SIZE;
+// Covers the scan plus a voxel diagonal for trilinear interpolation.
+// The regression test in game::tests checks every texel that can produce a hit.
+pub(super) const RADIUS: f32 = 0.65;
 pub(super) const DOOR: f32 = 3. * BOUNDS.z;
 pub(super) const BACK: f32 = 5. * BOUNDS.z;
 
@@ -74,7 +77,7 @@ pub(super) fn contact(p: Vec3, radius: f32, horizontal: bool) -> Vec3 {
     FIELD.with_borrow(|field| {
         for s in &STATUES {
             let delta = p - s.centre;
-            if delta.abs().max_element() > 0.73 * s.size + radius {
+            if delta.abs().max_element() > RADIUS * s.size + radius {
                 continue;
             }
             let rotation = glam::Quat::from_rotation_y(s.yaw);

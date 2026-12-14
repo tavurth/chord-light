@@ -158,8 +158,11 @@ assert.deepEqual([phone.width,phone.height],[1050,585]);
 assert.equal(mobile.frame[14],256);
 assert.equal(mobile.frame[22],64);
 
+mobile.elements.secondary.onclick();
 mobile.elements.gallery.onclick(tap);
 mobile.tick(60);
+assert.equal(mobile.frame.at(-1),4);
+assert.equal(mobile.elements.secondary.textContent,'Secondary 4');
 assert.ok(mobile.frame[2] > 27 && mobile.frame[6] > 0);
 mobile.elements.gallery.onclick(tap);
 mobile.tick(80);

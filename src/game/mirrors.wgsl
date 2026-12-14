@@ -74,7 +74,7 @@ fn trace_room(origin: vec3f, direction: vec3f, skip: u32, depth: u32) -> Path {
         let wall = boundary(o,d);
         let p = o+d*wall.t;
         var h = miss;
-        if min(o.y,p.y)<=game.mirrors.y {
+        if min(o.y,p.y)<=game.mirrors.y && min(o.z,p.z)<=game.viewport.z {
             // The first reflection can see the sphere it came from.
             h = nearest(o,d,select(MAX_BALLS,skip,j==0u));
         }

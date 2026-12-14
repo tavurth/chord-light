@@ -22,7 +22,21 @@ fn gradient(s: Statue, q: vec3f) -> vec3f {
 
 fn gallery_hit(o: vec3f, d: vec3f, previous: Hit, wall: f32) -> Hit {
     var best = previous;
+    // Cull the whole batch before marching. Neighbouring pixels can step
+    // different statues together instead of waiting at each empty box.
+    var mask = 0u;
     for(var i=0u; i<STATUE_COUNT; i++){
+        let s = game.statues[i];
+        let v = s.centre.xyz-o;
+        let t = clamp(dot(d,v),0.0,min(previous.t,wall));
+        let delta = v-d*t;
+        if dot(delta,delta)<s.material.w*s.material.w {
+            mask |= 1u<<i;
+        }
+    }
+    while mask!=0u {
+        let i = firstTrailingBit(mask);
+        mask &= mask-1u;
         let s = game.statues[i];
         let size = s.centre.w;
         let origin = local_dir(s,o-s.centre.xyz)/size;

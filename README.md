@@ -398,6 +398,12 @@ lists the triangles touching the padded cell, in the same order as
 the reference BVH. A separating-axis test removes triangles whose
 bounding boxes reach the cell but whose surfaces miss it.
 
+During the lighting bake, the solver tests the first centre of each
+uninterrupted row of surface-free cells along X. The entire run shares
+the same inside/outside result, since no surface intersects it. A stamped
+cell ends the run. This saves classification work without changing the
+sample count or the scattering calculation.
+
 Each cell also stores eight bytes, one for each combination of signs
 of the ray direction. A byte gives the side length in cells of the
 largest cube free of triangles extending from that cell in those
@@ -616,6 +622,7 @@ ring marks the ball in reach, and the lights above the goal count scores.
 | Mouse or arrow keys | Look around |
 | Space or left click | Kick in the direction you face. Look up to loft the ball. |
 | Tab | Pause and adjust Bounces or Balls. Drag either slider, or select with ↑/↓ and adjust with ←/→. Play or Tab resumes. |
+| B | Cycle the secondary mirror limit between 2, 4 and 6 |
 | J | Jump between the court and the jade gallery, keeping the current match |
 | M | Toggle mirrors on the four walls of the main court |
 | N / Shuffle | Restart with new light paths, ball positions, sizes and finishes |
@@ -637,19 +644,29 @@ the v1.0.0 measurements.
 The [model and terms](docs/models/LICENSE.txt) ship beside the site.
 Keep the `docs/models/` folder with the native game. The browser loads
 the same file once at startup. To reproduce it from Stanford's archive
-with Python and uv, run from the repository root.
+with Rust, run from the repository root.
 
 ```sh
 mkdir -p target/chordlight
 curl -fLsS https://graphics.stanford.edu/pub/3Dscanrep/bunny.tar.gz -o target/chordlight/bunny.tar.gz
 tar -xOf target/chordlight/bunny.tar.gz bunny/reconstruction/bun_zipper.ply > target/chordlight/bun_zipper.ply
-uv run --no-project --with numpy --with scipy python tools/bunny.py target/chordlight/bun_zipper.ply
+cargo run --release --example bake_bunny -- target/chordlight/bun_zipper.ply docs/models/stanford-bunny.sdf
 ```
 
+The [converter](examples/bake_bunny.rs) caps scan holes, classifies whole
+rows by winding and computes distances directly to triangles within 2.5
+voxels. Farther out it uses three one-dimensional squared distance transforms
+and subtracts half a voxel diagonal to allow for the surface footprint.
+The result is smoothed and quantized to 128³ bytes. The older
+[Python converter](tools/bunny.py) used nearest sampled tangent planes.
+The two approximations differ slightly near the surface, which can change
+fine highlights and refractions. Neither converter computes lighting.
 
 The Bounces slider sets the mirror limit for camera rays from 1 to 64
-(default 6). Secondary rays from balls and the court floor follow up to
-two mirror reflections. Each reflection absorbs some light. A path that
+(default 6). Press **B** or tap **Secondary** to set how many mirrors a
+ray may visit after reflection or transmission at a ball, statue or floor.
+The default is two. The main slider caps this setting. The next solid
+object still receives simplified shading. Each reflection absorbs some light. A path that
 reaches its limit ends with an estimate of the remaining sky light.
 
 The desktop [arena](src/game/arena.rs) starts with 96 balls. The Balls slider spans
@@ -676,6 +693,11 @@ and glass transmission. Contact shadows and the lighting of secondary
 hits are approximations. This is a separate interactive experiment.
 The mesh studio's static scattering bake and its timings apply only to
 the viewer.
+
+For the current court, jade gallery and glass views, run
+`cargo test --release --features gpu -- gallery_cost --ignored --nocapture`.
+This measures 96 balls and six primary mirror bounces at 1536 × 1536,
+with two warmups and nine timed offscreen draws for each secondary limit.
 
 To compare reflection costs, run the fixed mirror-room view offscreen.
 

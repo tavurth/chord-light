@@ -37,6 +37,7 @@ pub(super) struct Game {
     pub active: bool,
     mirrors: bool,
     bounces: u32,
+    pub(crate) secondary_limit: u32,
 }
 
 impl Default for Game {
@@ -59,6 +60,7 @@ impl Game {
             active: false,
             mirrors: false,
             bounces: 6,
+            secondary_limit: 2,
         }
     }
 
@@ -105,6 +107,10 @@ impl Game {
     }
 
     pub fn key(&mut self, key: KeyCode, down: bool) {
+        if key == KeyCode::KeyB && down {
+            self.secondary_limit = self.secondary_limit % 6 + 2;
+            return;
+        }
         if self.panel.open {
             if down {
                 self.settings_key(key);
@@ -139,7 +145,7 @@ impl Game {
         }
         let score = self.score();
         let status = if score == 3 { "Clear!" } else { "Gold into the goal" };
-        format!("{status}  ·  {score}/3     J  jade room    Tab  settings    M  mirrors    WASD  move    Click  kick    G  viewer")
+        format!("{status}  ·  {score}/3   J  rabbits   B  secondary {}   Tab  settings   M  mirrors   WASD  move   Click  kick   G  viewer",self.secondary_limit)
     }
 
     pub fn advance(&mut self, dt: f32) -> bool {
