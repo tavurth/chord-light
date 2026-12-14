@@ -145,6 +145,8 @@ fn statue_light(p: vec3f, d: vec3f, id: u32, travel: f32) -> vec3f {
     var inside = refract(d,n,1.0/ior);
     var pos = q;
     var length_in_stone = 0.0;
+    var outgoing = vec3f(0);
+    var start = vec3f(0);
     for(var k=0; k<3; k++){
         let dir = local_dir(s,inside);
         var t = 0.004;
@@ -158,14 +160,21 @@ fn statue_light(p: vec3f, d: vec3f, id: u32, travel: f32) -> vec3f {
         let out_n = gradient(s,pos);
         let through = refract(inside,-out_n,ior);
         if dot(through,through)>0.5 {
+            outgoing = through;
             let cs = s.material.xy;
             let exit = s.centre.xyz+size*vec3f(cs.x*pos.x+cs.y*pos.z,pos.y,-cs.y*pos.x+cs.x*pos.z);
-            let transmission = bounce(exit+out_n*(size*0.002),through,MAX_BALLS);
-            let f = (ior-1.0)/(ior+1.0);
-            let beer = exp(-length_in_stone*vec3f(0.24,0.065,0.035));
-            return mix(transmission*beer,reflection,mix(f*f,1.0,edge));
+            start = exit+out_n*(size*0.002);
+            break;
         }
         inside = reflect(inside,out_n);
+    }
+    // Rays can leave after different numbers of internal reflections.
+    // Trace the room together once those paths have reconverged.
+    if dot(outgoing,outgoing)>0.5 {
+        let transmission = bounce(start,outgoing,MAX_BALLS);
+        let f = (ior-1.0)/(ior+1.0);
+        let beer = exp(-length_in_stone*vec3f(0.24,0.065,0.035));
+        return mix(transmission*beer,reflection,mix(f*f,1.0,edge));
     }
     return reflection*vec3f(0.5,0.79,0.88);
 }

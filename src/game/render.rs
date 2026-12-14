@@ -153,3 +153,7 @@ impl Court {
         screen::draw(device, queue, &self.pipeline, &self.group, target);
     }
 }
+
+#[cfg(test)]
+#[path = "gallery_frames.rs"]
+mod frame_tests;
