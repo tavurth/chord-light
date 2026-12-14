@@ -30,7 +30,9 @@ is in `docs/article.css`. The arena and cover use `docs/report.css`.
 ## Refresh the web game
 
 The checked-in Wasm module includes the arena simulation and shader text.
-After changing the game, shader or web adapter, run the following commands
+Keep the separately licensed Stanford distance field and its notice in
+`docs/models/` with the deployment. The repository README explains how to
+regenerate it. After changing the game, shader or web adapter, run the following commands
 from the repository root. Rustup installs the target once.
 
 ```sh

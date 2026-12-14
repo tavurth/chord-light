@@ -15,7 +15,11 @@ Then walk into a room of mirrors and change the ray budget as you play.
 Whitty, W. H. (2026). *Chordlight: Reusing Light Transport Across Rays and Frames*
 (Version 1.0.0) [Preprint]. Zenodo. [doi:10.5281/zenodo.25172852](https://doi.org/10.5281/zenodo.25172852).
 
-See [CITATION.cff](CITATION.cff) for citation metadata and [LICENSE](LICENSE) for the MIT license.
+See [CITATION.cff](CITATION.cff) for citation metadata and [LICENSE](LICENSE) for the software's MIT license.
+The arena uses a [separately licensed distance field](docs/models/LICENSE.txt)
+derived from the Stanford Bunny by the Stanford University Computer Graphics
+Laboratory. Stanford permits free redistribution with credit and requires
+permission for commercial use of the model or its images.
 
 ## Quick start
 
@@ -27,7 +31,7 @@ cargo run --locked --release --features gpu -- --spin --shells
 ```
 
 Press **G** for the arena, **S** to back through the mirror doorway and
-**Tab** for the sliders. **N** shuffles the extra balls and lights.
+**J** for the jade gallery. **Tab** opens the sliders. **N** shuffles the extra balls and lights.
 For a short CPU-only example try `cargo run --locked --release -- --glass target/chordlight 256 8`.
 Full benchmark settings take longer. The built-in scenes need no external models.
 
@@ -43,6 +47,7 @@ and four bounces. The canvas renders at up to 1.5 pixels per CSS pixel on
 these devices. Other browsers use the display pixel ratio and start with
 96 balls and six bounces. The live slider allows 1 to 64 bounces, and
 **Settings** allows 3 to 256 balls on either profile.
+Press **J** or tap **Rabbits** to visit the gallery and again to return to the court.
 Keyboard input applies while the canvas is focused. The browser reports
 frame intervals measured with requestAnimationFrame. They include display
 pacing and can differ from the native offscreen times in the paper.
@@ -322,8 +327,10 @@ The full rendering tests are `render_shells` and `render_mesh`. The latter expec
 
 The Stanford Bunny scan is by the Stanford University Computer Graphics
 Laboratory. [Stanford's terms](https://graphics.stanford.edu/data/3Dscanrep/)
-allow research use and require permission for commercial use. Keep the
-model and renders out of game distribution. The original scan has five
+allow research use and require permission for commercial use. The gallery uses a
+distance field made from the original scan. The optional studio test
+below uses a separate repaired mesh, which is excluded from this repo.
+The original scan has five
 openings. [MeshLabXML's repaired version](https://github.com/3DLIRIOUS/MeshLabXML/blob/master/models/bunny.txt)
 has a filled chin and a flat base. Fetch it separately for a local
 research run. The renderer never downloads anything.
@@ -609,6 +616,7 @@ ring marks the ball in reach, and the lights above the goal count scores.
 | Mouse or arrow keys | Look around |
 | Space or left click | Kick in the direction you face. Look up to loft the ball. |
 | Tab | Pause and adjust Bounces or Balls. Drag either slider, or select with ↑/↓ and adjust with ←/→. Play or Tab resumes. |
+| J | Jump between the court and the jade gallery, keeping the current match |
 | M | Toggle mirrors on the four walls of the main court |
 | N / Shuffle | Restart with new light paths, ball positions, sizes and finishes |
 | R | Restart the current layout with the same count |
@@ -617,7 +625,28 @@ ring marks the ball in reach, and the lights above the goal count scores.
 
 Walk backwards from spawn with **S** through the cyan doorway to enter
 the [mirror room](src/game/mirrors.wgsl). Its ceiling, floor and walls
-reflect both rooms through the opening. Balls can roll through too.
+reflect the connecting rooms through their openings. Balls can roll through too.
+Continue through the green doorway to enter the jade gallery. Four jade
+and three glass rabbits share a single 2 MiB signed distance texture for
+ray marching and collisions. Glass indices are 1.33, 1.46 and 1.67. The
+shader follows up to three internal segments, then falls back to tinted
+reflection. Jade uses a local estimate of scattered light. Secondary
+hits on statues use simplified shading. The gallery was added after
+the v1.0.0 measurements.
+
+The [model and terms](docs/models/LICENSE.txt) ship beside the site.
+Keep the `docs/models/` folder with the native game. The browser loads
+the same file once at startup. To reproduce it from Stanford's archive
+with Python and uv, run from the repository root.
+
+```sh
+mkdir -p target/chordlight
+curl -fLsS https://graphics.stanford.edu/pub/3Dscanrep/bunny.tar.gz -o target/chordlight/bunny.tar.gz
+tar -xOf target/chordlight/bunny.tar.gz bunny/reconstruction/bun_zipper.ply > target/chordlight/bun_zipper.ply
+uv run --no-project --with numpy --with scipy python tools/bunny.py target/chordlight/bun_zipper.ply
+```
+
+
 The Bounces slider sets the mirror limit for camera rays from 1 to 64
 (default 6). Secondary rays from balls and the court floor follow up to
 two mirror reflections. Each reflection absorbs some light. A path that

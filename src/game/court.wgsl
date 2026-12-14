@@ -7,6 +7,10 @@ struct Orb {
     centre: vec4f, // xyz, outer radius
     color: vec4f,
 }
+struct Statue {
+    centre: vec4f, // position, box width
+    material: vec4f, // yaw cosine and sine, IOR (0 for jade), reserved
+}
 struct Game {
     eye: vec4f,
     look: vec4f,
@@ -16,6 +20,7 @@ struct Game {
     mirrors: vec4f, // court walls, highest ball, bounce limit, slider maximum
     balls: array<Ball, MAX_BALLS>,
     lights: array<Orb, LIGHT_COUNT>,
+    statues: array<Statue, STATUE_COUNT>,
     viewport: vec4f, // pixel width and height
 }
 @group(0) @binding(0) var<uniform> game: Game;

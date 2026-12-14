@@ -13,12 +13,16 @@ fn chord(h: f32, lo: f32, hi: f32) -> f32 {
     return primitive(b,h)-primitive(a,h);
 }
 
+fn room_index(z: f32) -> u32 {
+    return u32(clamp(floor(0.5*(z/game.bounds.z+1.0)),0.0,2.0));
+}
+
 fn volume(o: vec3f, d: vec3f, limit: f32) -> vec3f {
     var light = vec3f(0.0);
-    // Only segments crossing the open doorway can see both sets of lights.
     let end = o.z+limit*d.z;
-    let first = select(0u,LIGHT_COUNT/2u,min(o.z,end)>=game.bounds.z);
-    let last = select(LIGHT_COUNT,LIGHT_COUNT/2u,max(o.z,end)<=game.bounds.z);
+    let per_room = LIGHT_COUNT/3u;
+    let first = room_index(min(o.z,end))*per_room;
+    let last = (room_index(max(o.z,end))+1u)*per_room;
     for(var i=first; i<last; i++){
         let orb = game.lights[i];
         let v = orb.centre.xyz-o;
@@ -38,17 +42,24 @@ fn volume(o: vec3f, d: vec3f, limit: f32) -> vec3f {
     return light;
 }
 
+fn blocked(p: vec3f, end: vec3f) -> bool {
+    for (var i=0; i<2; i++) {
+        let z = f32(1+2*i)*game.bounds.z;
+        if (z-p.z)*(z-end.z)<0.0 {
+            let q = mix(p.xy,end.xy,(z-p.z)/(end.z-p.z));
+            if abs(q.x)>=game.bounds.w || q.y>=game.status.x { return true; }
+        }
+    }
+    return false;
+}
+
 // Soft local illumination. Check the partition before adding spill light.
 fn spill(p: vec3f, n: vec3f, wrap: f32) -> vec3f {
     var light = vec3f(0.0);
     for(var i=0u; i<LIGHT_COUNT; i++){
         let orb = game.lights[i];
         let v = orb.centre.xyz-p;
-        let z = game.bounds.z-p.z;
-        if z*(game.bounds.z-orb.centre.z)<0.0 {
-            let q = p.xy+v.xy*(z/v.z);
-            if abs(q.x)>=game.bounds.w || q.y>=game.status.x { continue; }
-        }
+        if blocked(p,orb.centre.xyz) { continue; }
         let r2 = orb.centre.w*orb.centre.w;
         let dist2 = dot(v,v);
         let facing = dot(n,v)*inverseSqrt(max(dist2,0.01));

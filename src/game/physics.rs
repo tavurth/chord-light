@@ -62,8 +62,9 @@ impl Ball {
     pub fn contain(&mut self, bounds: Vec3, dt: f32, old_z: f32) {
         let hi = bounds - Vec3::splat(self.radius);
         let lo = (-hi).with_y(self.radius);
-        let hi = hi.with_z(hi.z + 2. * bounds.z);
-        let correction = super::arena::partition(self.p, self.radius, old_z);
+        let hi = hi.with_z(super::gallery::BACK - self.radius);
+        let correction =
+            super::arena::partition(self.p, self.radius, old_z) + super::gallery::contact(self.p, self.radius, false);
         self.p += correction;
         let n = correction.normalize_or_zero();
         self.v -= 1.82 * self.v.dot(n).min(0.) * n;

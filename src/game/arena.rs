@@ -122,11 +122,12 @@ pub(super) fn balls(count: usize, seed: u32) -> Vec<Ball> {
     balls
 }
 
-// Both rooms share a partition at +Z. Resolve the closest point on the
-// doorway, including grazing hits on the jambs and the lintel.
+// Resolve the nearer partition from the previous side of the doorway,
+// including grazing hits on the jambs and the lintel.
 pub(super) fn partition(p: Vec3, radius: f32, old_z: f32) -> Vec3 {
-    let side = if old_z <= BOUNDS.z { -1. } else { 1. };
-    let depth = (p.z - BOUNDS.z) * side;
+    let wall = if old_z < 2. * BOUNDS.z { BOUNDS.z } else { super::gallery::DOOR };
+    let side = if old_z <= wall { -1. } else { 1. };
+    let depth = (p.z - wall) * side;
     if depth >= radius {
         return Vec3::ZERO;
     }

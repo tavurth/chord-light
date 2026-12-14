@@ -67,7 +67,7 @@ impl View {
         surface.configure(&device, &config);
         let preview = preview(&device, &queue, scene, &config);
         let blit = screen::pipeline(&device, config.format, include_str!("still.wgsl"));
-        let court = game::Court::new(&device, config.format);
+        let court = game::Court::new(&device, &queue, config.format);
         println!("{} / {size} x {size} physical pixels", adapter.get_info().name);
         Ok(Self {
             window,

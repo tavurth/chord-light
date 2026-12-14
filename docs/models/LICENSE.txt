@@ -1,0 +1,19 @@
+Stanford Bunny | Stanford University Computer Graphics Laboratory
+
+File: stanford-bunny.sdf
+Source: https://graphics.stanford.edu/pub/3Dscanrep/bunny.tar.gz
+Original mesh: bunny/reconstruction/bun_zipper.ply
+Terms: https://graphics.stanford.edu/data/3Dscanrep/ (Please acknowledge)
+
+This file is a derived representation of the Stanford Bunny. Chordlight
+closes the scan openings, samples a signed distance field and quantizes
+the result into a 128 x 128 x 128 volume. See tools/bunny.py.
+
+Stanford permits research use and free redistribution with acknowledgement.
+Credit the Stanford University Computer Graphics Laboratory when publishing
+scholarly images. Commercial use of the model or images, including in
+products for sale, requires Stanford's permission, subject to the exception
+for scholarly journals and books. See the original terms above.
+
+Keep this notice with the data. The repository's MIT license covers the
+software and does not grant rights to this model or its images.

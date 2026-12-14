@@ -7,7 +7,7 @@
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let loading, paused = reduced.matches;
   const keys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown',
-    'ArrowRight','ShiftLeft','Space','KeyM','KeyN','KeyR'];
+    'ArrowRight','ShiftLeft','Space','KeyM','KeyN','KeyR','KeyJ'];
   let game, render, dragging, frame = 0, last = 0, panel = false;
   const depth = el('depth'), cadence = el('cadence');
   let visible = false, sampleStart = 0, intervals = 0;
@@ -29,7 +29,8 @@
   async function init() {
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) throw new Error('No WebGPU adapter available');
-    const response = await fetch('arena.wasm');
+    const [response,model] = await Promise.all([fetch('arena.wasm'),fetch('models/stanford-bunny.sdf')]);
+    if (!model.ok) throw new Error('Missing Stanford Bunny distance field');
     if (!response.ok) throw new Error('Missing arena.wasm');
     const {instance} = await WebAssembly.instantiate(await response.arrayBuffer());
     const g = instance.exports;
@@ -56,8 +57,20 @@
     const buffer = device.createBuffer({
       size:g.frame_len(),usage:GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
     });
+    const size = g.field_size();
+    const field = new Uint8Array(await model.arrayBuffer());
+    if (field.length !== size**3) throw new Error('Invalid Stanford Bunny volume size');
+    bytes(g.field_ptr(),field.length).set(field);
+    const volume = device.createTexture({
+      dimension:'3d', size:[size,size,size], format:'r8unorm',
+      usage:GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
+    });
+    device.queue.writeTexture({texture:volume},field,{bytesPerRow:size,rowsPerImage:size},[size,size,size]);
+    const sampler = device.createSampler({minFilter:'linear',magFilter:'linear'});
     const group = device.createBindGroup({
-      layout:pipeline.getBindGroupLayout(0), entries:[{binding:0, resource:{buffer}}]
+      layout:pipeline.getBindGroupLayout(0), entries:[
+        {binding:0,resource:{buffer}}, {binding:1,resource:volume.createView()}, {binding:2,resource:sampler}
+      ]
     });
     context.configure({device,format,viewFormats:[srgb],alphaMode:'opaque'});
     device.lost.then(info => { if (g === game) fail(info); });
@@ -228,6 +241,13 @@
   });
   depth.oninput = () => { game.set_bounces(depth.valueAsNumber); request(); };
   depth.onpointerup = focus;
+  el('gallery').onclick = e => {
+    if (panel) settings(false,e);
+    game.key(keys.indexOf('KeyJ'),true);
+    focus();
+    capture(e);
+    request();
+  };
   el('close-game').onclick = close;
   el('settings').onclick = e => settings(!panel,e);
   el('expand').onclick = async () => {

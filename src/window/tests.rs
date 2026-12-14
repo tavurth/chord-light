@@ -45,7 +45,7 @@ fn viewer_frames() {
         crate::benchmarks::write_png(&out.join(format!("viewer-{name}.png")), size, size, &rgb).unwrap();
         rgba
     };
-    let court = game::Court::new(device, format);
+    let court = game::Court::new(device, queue, format);
     let mut game = game::Game::default();
     court.draw(device, queue, &target, size, &game);
     let opening = save("game");
@@ -79,6 +79,18 @@ fn viewer_frames() {
     court.draw(device, queue, &target, size, &mirrored);
     let deep = save("mirrors-64");
     assert!(deep != six, "changing the bounce limit should change reflections");
+    mirrored.key(KeyCode::KeyJ, true);
+    court.draw(device, queue, &target, size, &mirrored);
+    let gallery = save("gallery");
+    assert_ne!(six, gallery);
+    mirrored.key(KeyCode::KeyW, true);
+    for _ in 0..7 {
+        mirrored.advance(0.1);
+    }
+    mirrored.release();
+    mirrored.look((-525., 0.));
+    court.draw(device, queue, &target, size, &mirrored);
+    assert_ne!(gallery, save("glass-rabbit"));
     game.kick();
     game.advance(0.1);
     court.draw(device, queue, &target, size, &game);

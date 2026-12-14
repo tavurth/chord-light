@@ -104,7 +104,7 @@ fn slider_respects_scale_targets_and_drag_release() {
 }
 
 fn inside_room(b: &Ball) -> bool {
-    let offset = if b.p.z > BOUNDS.z { 2. * BOUNDS.z } else { 0. };
+    let offset = ((b.p.z + BOUNDS.z) / (2. * BOUNDS.z)).floor().clamp(0., 2.) * 2. * BOUNDS.z;
     (b.p - Vec3::Z * offset).abs().cmple(BOUNDS - Vec3::splat(b.radius)).all()
 }
 
@@ -128,6 +128,43 @@ fn mirror_room_door_passes_players_and_balls_but_the_wall_stops_both() {
         assert_eq!(b.p.z > BOUNDS.z, pass);
         assert_eq!(b.v.z > 0., pass);
     }
+}
+
+#[test]
+fn gallery_door_and_statues_block_players_and_balls() {
+    let mut game = Game::with_balls(3);
+    game.player.eye.z = gallery::DOOR - 1.;
+    game.key(KeyCode::KeyS, true);
+    for _ in 0..60 {
+        game.step();
+    }
+    assert!(game.player.eye.z > gallery::DOOR);
+    for (x, passes) in [(0., true), (GOAL + 0.5, false)] {
+        let mut ball = Ball::new(x, gallery::DOOR - 0.55, 0.42, Finish::Gold);
+        ball.v = Vec3::Z * 8.;
+        for _ in 0..24 {
+            let old = ball.p.z;
+            ball.integrate(STEP);
+            ball.contain(BOUNDS, STEP, old);
+        }
+        assert_eq!(ball.p.z > gallery::DOOR, passes);
+    }
+    let mut ball = Ball::new(0., gallery::DOOR + 4., 0.42, Finish::Gold);
+    ball.v = Vec3::Z * 16.;
+    for _ in 0..60 {
+        let old = ball.p.z;
+        ball.integrate(STEP);
+        ball.contain(BOUNDS, STEP, old);
+    }
+    assert!(ball.v.z < 0., "ball should rebound off the centre statue");
+    for _ in 0..210 {
+        game.step();
+    }
+    assert!(game.player.eye.z < gallery::DOOR + 10.);
+    game.key(KeyCode::KeyJ, true);
+    assert_eq!(game.player.eye, Player::default().eye);
+    game.key(KeyCode::KeyJ, true);
+    assert!(game.player.eye.z > gallery::DOOR);
 }
 
 #[test]
@@ -177,7 +214,7 @@ fn mirror_cost() {
         view_formats: &[],
     });
     let target = texture.create_view(&Default::default());
-    let court = Court::new(device, format);
+    let court = Court::new(device, queue, format);
     let mut g = Game::with_balls(24);
     g.look((std::f64::consts::PI / 0.0025, -60.));
     g.key(KeyCode::KeyW, true);
@@ -240,7 +277,7 @@ fn floating_lights_move_with_play_and_replay_from_the_seed() {
     for seed in 0..8 {
         for t in (0..7200).step_by(41) {
             for (i, (p, r, _)) in lights::sample(seed, t).into_iter().enumerate() {
-                let z = if i < lights::COUNT / 2 { 0. } else { 2. * BOUNDS.z };
+                let z = (i / (lights::COUNT / 3)) as f32 * 2. * BOUNDS.z;
                 assert!(p.x.abs() + r <= BOUNDS.x && (p.z - z).abs() + r <= BOUNDS.z);
                 assert!(p.y >= r && p.y + r <= BOUNDS.y);
             }

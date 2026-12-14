@@ -1,12 +1,13 @@
 //! Identical camera, material data and WGSL for desktop and web.
 use super::{
     arena::{MAX, MIN},
-    lights, Finish, Game, BAR, BOUNDS, GOAL,
+    gallery, lights, Finish, Game, BAR, BOUNDS, GOAL,
 };
 use glam::Vec3;
 
 const LIGHT_OFFSET: usize = 6 + 2 * MAX;
-const VIEWPORT: usize = LIGHT_OFFSET + 2 * lights::COUNT;
+const STATUE_OFFSET: usize = LIGHT_OFFSET + 2 * lights::COUNT;
+const VIEWPORT: usize = STATUE_OFFSET + 2 * gallery::STATUES.len();
 pub(crate) type Uniforms = [[f32; 4]; VIEWPORT + 1];
 
 pub(crate) const EMPTY: Uniforms = [[0.; 4]; VIEWPORT + 1];
@@ -39,18 +40,24 @@ impl Game {
             data[LIGHT_OFFSET + 2 * i] = p.extend(radius).to_array();
             data[LIGHT_OFFSET + 2 * i + 1] = rgb.extend(0.).to_array();
         }
+        for (i, s) in gallery::STATUES.iter().enumerate() {
+            data[STATUE_OFFSET + 2 * i] = s.centre.extend(s.size).to_array();
+            data[STATUE_OFFSET + 2 * i + 1] = [s.yaw.cos(), s.yaw.sin(), s.ior, 0.];
+        }
         data
     }
 }
 
 pub(crate) fn shader() -> String {
     format!(
-        "const MAX_BALLS: u32 = {MAX}u;\nconst LIGHT_COUNT: u32 = {}u;\nconst PI: f32 = {};\n{}\n{}\n{}\n{}\n{}",
+        "const MAX_BALLS: u32 = {MAX}u;\nconst LIGHT_COUNT: u32 = {}u;\nconst STATUE_COUNT: u32 = {}u;\nconst PI: f32 = {};\n{}\n{}\n{}\n{}\n{}\n{}",
         lights::COUNT,
+        gallery::STATUES.len(),
         std::f32::consts::PI,
         include_str!("court.wgsl"),
         include_str!("lights.wgsl"),
         include_str!("balls.wgsl"),
+        include_str!("gallery.wgsl"),
         include_str!("mirrors.wgsl"),
         include_str!("panel.wgsl")
     )

@@ -1,4 +1,4 @@
-// A single box split by the doorway. Rays, balls and the camera share its dimensions.
+// Three rooms separated by two aligned doorways. Rays, balls and the camera share its dimensions.
 struct Boundary {
     t: f32,
     flip: vec3f,
@@ -7,18 +7,21 @@ struct Boundary {
 
 fn boundary(o: vec3f, d: vec3f) -> Boundary {
     let b = game.bounds.xyz;
-    let side = select(vec3f(-b.x,0.0,-b.z),vec3f(b.x,b.y,3.0*b.z),d>vec3f(0.0));
+    let side = select(vec3f(-b.x,0.0,-b.z),vec3f(b.x,b.y,5.0*b.z),d>vec3f(0.0));
     let inv = 1.0/select(vec3f(1.0),d,abs(d)>vec3f(1e-7));
     let t = select(vec3f(1e6),(side-o)*inv,abs(d)>vec3f(1e-7));
     let plane = min(t.x,min(t.y,t.z));
-    let split = (b.z-o.z)*inv.z;
-    if abs(d.z)>1e-7 && split>0.0 && split<plane {
-        let q = o.xy+split*d.xy;
-        if abs(q.x)>=game.bounds.w || q.y>=game.status.x {
-            return Boundary(split, vec3f(1,1,-1),d.z<0.0);
+    var hit = Boundary(plane,select(vec3f(1.0),vec3f(-1.0),t<=vec3f(plane+1e-5)),o.z+plane*d.z>b.z);
+    for (var i=0; i<2; i++) {
+        let split = (f32(1+2*i)*b.z-o.z)*inv.z;
+        if abs(d.z)>1e-7 && split>0.0 && split<hit.t {
+            let q = o.xy+split*d.xy;
+            if abs(q.x)>=game.bounds.w || q.y>=game.status.x {
+                hit = Boundary(split, vec3f(1,1,-1),i==1 || d.z<0.0);
+            }
         }
     }
-    return Boundary(plane,select(vec3f(1.0),vec3f(-1.0),t<=vec3f(plane+1e-5)),o.z+plane*d.z>b.z);
+    return hit;
 }
 
 struct Path {
@@ -33,17 +36,19 @@ struct Path {
 // Repeated luminous frames give each reflected room a visible boundary.
 fn trim(p: vec3f, flip: vec3f, rear: bool, aa: f32) -> vec3f {
     let b = game.bounds.xyz;
-    let local = p-vec3f(0.0,0.0,select(0.0,2.0*b.z,rear));
+    let gallery = p.z>3.0*b.z+0.001;
+    let local = p-vec3f(0.0,0.0,select(0.0,select(2.0,4.0,gallery)*b.z,rear));
     let edge = vec3f(b.x-abs(local.x),min(p.y,b.y-p.y),b.z-abs(local.z));
     let q = select(edge,vec3f(1e4),flip<vec3f(0.0));
     let border = min(q.x,min(q.y,q.z));
     let pink = vec3f(1.0,0.045,0.28);
-    let accent = select(AQUA,pink,local.x+0.48*local.z>0.0);
+    let mint = vec3f(0.13,1.0,0.57);
+    let accent = select(select(AQUA,pink,local.x+0.48*local.z>0.0),select(mint,AMBER,local.x<0.0),gallery);
     let stripe = abs(border-0.16);
     var light = accent*(1.95*line(stripe,0.026,aa)+0.19*exp(-stripe*9.0));
-    if flip.z < 0.0 && abs(p.z-b.z)<0.001 {
+    if flip.z < 0.0 && (abs(p.z-b.z)<0.001 || abs(p.z-3.0*b.z)<0.001) {
         let door = max(abs(p.x)-game.bounds.w,p.y-game.status.x);
-        light += AQUA*(2.8*line(door,0.063,aa)+0.36*exp(-abs(door)*6.0));
+        light += select(AQUA,mint,p.z>2.0*b.z)*(2.8*line(door,0.063,aa)+0.36*exp(-abs(door)*6.0));
     }
     if flip.y < 0.0 {
         let r = length(local.xz);
@@ -72,6 +77,9 @@ fn trace_room(origin: vec3f, direction: vec3f, skip: u32, depth: u32) -> Path {
         if min(o.y,p.y)<=game.mirrors.y {
             // The first reflection can see the sphere it came from.
             h = nearest(o,d,select(MAX_BALLS,skip,j==0u));
+        }
+        if max(o.z,p.z)>3.0*game.bounds.z {
+            h = gallery_hit(o,d,h,wall.t);
         }
         emission += gain*volume(o,d,min(h.t,wall.t));
         if h.t<wall.t {

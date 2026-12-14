@@ -1,0 +1,105 @@
+// The original scan is sampled in a unit cube centred on the origin.
+// Hit indices above MAX_BALLS are instances. MAX_BALLS itself means a miss.
+@group(0) @binding(1) var bunny: texture_3d<f32>;
+@group(0) @binding(2) var filtering: sampler;
+
+fn local_dir(s: Statue, v: vec3f) -> vec3f {
+    let cs = s.material.xy;
+    return vec3f(cs.x*v.x-cs.y*v.z,v.y,cs.y*v.x+cs.x*v.z);
+}
+
+fn field(q: vec3f) -> f32 {
+    let sample = textureSampleLevel(bunny,filtering,q+0.5,0.0).r;
+    return (sample-0.5)*(255.0/(8.0*128.0));
+}
+
+fn gradient(s: Statue, q: vec3f) -> vec3f {
+    let h = vec3f(0.0078125,0,0);
+    let n = vec3f(field(q+h)-field(q-h),field(q+h.yxy)-field(q-h.yxy),field(q+h.yyx)-field(q-h.yyx));
+    let cs = s.material.xy;
+    return normalize(vec3f(cs.x*n.x+cs.y*n.z,n.y,-cs.y*n.x+cs.x*n.z));
+}
+
+fn gallery_hit(o: vec3f, d: vec3f, previous: Hit, wall: f32) -> Hit {
+    var best = previous;
+    for(var i=0u; i<STATUE_COUNT; i++){
+        let s = game.statues[i];
+        let size = s.centre.w;
+        let origin = local_dir(s,o-s.centre.xyz)/size;
+        let dir = local_dir(s,d);
+        let inv = 1.0/select(vec3f(1e-8),dir,abs(dir)>vec3f(1e-8));
+        let a = (-0.5-origin)*inv;
+        let b = (0.5-origin)*inv;
+        let lo = min(a,b);
+        let hi = max(a,b);
+        var t = max(0.0,max(lo.x,max(lo.y,lo.z)));
+        let end = min(min(wall,best.t)/size,min(hi.x,min(hi.y,hi.z)));
+        for(var j=0; j<64 && t<end; j++){
+            let dist = field(origin+dir*t);
+            if dist<0.00065 {
+                best = Hit(t*size,MAX_BALLS+1u+i);
+                break;
+            }
+            t += 0.85*dist;
+        }
+    }
+    return best;
+}
+
+// Estimate the in-scattered light for jade and for terminal secondary hits.
+fn stone_light(p: vec3f, d: vec3f, id: u32) -> vec3f {
+    let s = game.statues[id-MAX_BALLS-1u];
+    let q = local_dir(s,p-s.centre.xyz)/s.centre.w;
+    let n = gradient(s,q);
+    let tint = select(vec3f(0.045,0.68,0.36),vec3f(0.40,0.73,0.79),s.material.z>0.0);
+    let key = normalize(vec3f(-0.48,0.78,-0.39));
+    let occlusion = clamp(field(q+local_dir(s,n)*0.055)*18.0,0.15,1.0);
+    let front = tint*(0.17+0.59*max(dot(n,key),0.0)+spill(p,n,0.64));
+    let thin = exp(24.0*min(0.0,field(q-local_dir(s,n)*0.065)));
+    let back = vec3f(0.12,0.63,0.31)*thin*(1.0-dot(n,key));
+    let sheen = pow(1.0-clamp(-dot(n,d),0.0,1.0),3.0);
+    return (front+back+LAMP*0.36*sheen)*occlusion*smoothstep(-0.15,0.38,p.y);
+}
+
+fn statue_light(p: vec3f, d: vec3f, id: u32) -> vec3f {
+    let s = game.statues[id-MAX_BALLS-1u];
+    let size = s.centre.w;
+    let q = local_dir(s,p-s.centre.xyz)/size;
+    let n = gradient(s,q);
+    let r = reflect(d,n);
+    let reflection = bounce(p+n*(size*0.002),r,MAX_BALLS);
+    let ior = s.material.z;
+    let edge = pow(1.0-clamp(-dot(n,d),0.0,1.0),5.0);
+    if ior==0.0 {
+        let spec = pow(max(dot(r,normalize(vec3f(-0.48,0.78,-0.39))),0.0),100.0);
+        return mix(stone_light(p,d,id),reflection,0.11+0.79*edge)+LAMP*spec;
+    }
+    // Walk the actual interior to the far interface. Reflect internally if
+    // the exit is above the critical angle, with a finite work budget.
+    var inside = refract(d,n,1.0/ior);
+    var pos = q;
+    var length_in_stone = 0.0;
+    for(var k=0; k<3; k++){
+        let dir = local_dir(s,inside);
+        var t = 0.004;
+        for(var j=0; j<48; j++){
+            let depth = -field(pos+dir*t);
+            if depth<0.0005 { break; }
+            t += depth*0.85;
+        }
+        length_in_stone += t*size;
+        pos += dir*t;
+        let out_n = gradient(s,pos);
+        let through = refract(inside,-out_n,ior);
+        if dot(through,through)>0.5 {
+            let cs = s.material.xy;
+            let exit = s.centre.xyz+size*vec3f(cs.x*pos.x+cs.y*pos.z,pos.y,-cs.y*pos.x+cs.x*pos.z);
+            let transmission = bounce(exit+out_n*(size*0.002),through,MAX_BALLS);
+            let f = (ior-1.0)/(ior+1.0);
+            let beer = exp(-length_in_stone*vec3f(0.24,0.065,0.035));
+            return mix(transmission*beer,reflection,mix(f*f,1.0,edge));
+        }
+        inside = reflect(inside,out_n);
+    }
+    return reflection*vec3f(0.5,0.79,0.88);
+}

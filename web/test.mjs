@@ -9,10 +9,18 @@ function frame(dt = 0) {
 }
 const ptr = g.shader();
 const shader = new TextDecoder().decode(new Uint8Array(g.memory.buffer, ptr, g.shader_len()));
-for (const file of ["gpu/screen","game/court","game/lights","game/balls","game/mirrors","game/panel"]) {
+for (const file of ["gpu/screen","game/court","game/lights","game/balls","game/gallery","game/mirrors","game/panel"]) {
   assert.ok(shader.includes(read("src/" + file + ".wgsl").toString()), file);
 }
+const data = read('docs/models/stanford-bunny.sdf');
+assert.equal(data.length,g.field_size()**3);
+const fieldPtr = g.field_ptr();
+new Uint8Array(g.memory.buffer,fieldPtr,data.length).set(data);
 const start = frame();
+g.key(13,1); // J
+assert.ok(frame()[2] > 27);
+g.key(13,1);
+assert.deepEqual(frame(),start);
 assert.equal(start[14],96);
 assert.equal(start[19],256);
 assert.equal(start[22],6);

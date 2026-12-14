@@ -27,7 +27,7 @@ function setup(mode,{touch=false,dpr=1}={}) {
     configure:noop, getCurrentTexture:() => ({createView:noop})
   });
 
-  const state = {elements, requests:0};
+  const state = {elements, requests:0, files:[]};
   const listeners = {};
   const document = {
     getElementById:id => elements[id],
@@ -46,9 +46,14 @@ function setup(mode,{touch=false,dpr=1}={}) {
   const device = {
     limits:{maxTextureDimension2D:8192},
     lost:new Promise(resolve => { state.lose = resolve; }),
-    addEventListener:noop, createShaderModule:noop, createBuffer:noop, createBindGroup:noop,
+    addEventListener:noop, createTexture:() => ({createView:noop}), createSampler:noop, createShaderModule:noop, createBuffer:noop, createBindGroup:noop,
     createRenderPipelineAsync:async () => ({getBindGroupLayout:noop}),
     queue:{
+      writeTexture(_,data,layout,size) {
+        assert.equal(data.length,128**3);
+        assert.equal(layout.bytesPerRow,128);
+        assert.equal(size[2],128);
+      },
       writeBuffer(_,offset,data) { state.frame = new Float32Array(data.slice().buffer); },
       submit:noop
     },
@@ -77,8 +82,10 @@ function setup(mode,{touch=false,dpr=1}={}) {
     navigator:{gpu:mode === 'unsupported' ? null : gpu},
     fetch:async name => {
       state.requests++;
+      state.files.push(name);
       return {ok:true,arrayBuffer:async () => read(name)};
     },
+    GPUTextureUsage:{TEXTURE_BINDING:4,COPY_DST:2},
     GPUBufferUsage:{UNIFORM:64,COPY_DST:8}, TextDecoder, console:{warn:noop},
     IntersectionObserver:class {
       constructor(cb) { state.visible = value => cb([{isIntersecting:value}]); }
@@ -102,13 +109,14 @@ const reduced = setup('reduced');
 await reduced.visible(true);
 assert.equal(reduced.requests,0);
 await reduced.elements.launch.onclick({pointerType:'touch'});
-assert.equal(reduced.requests,1);
+assert.equal(reduced.requests,2);
+assert.deepEqual(reduced.files,['arena.wasm','models/stanford-bunny.sdf']);
 assert.ok(!reduced.document.pointerLockElement);
 
 const denied = setup('denied');
 const preview = denied.visible(true);
 await Promise.all([preview,denied.elements.launch.onclick()]);
-assert.equal(denied.requests,1);
+assert.equal(denied.requests,2);
 assert.ok(denied.elements.cover.hidden && !denied.document.pointerLockElement);
 denied.tick(10);
 const drag = {pointerId:2,button:0,clientX:30,clientY:30};
@@ -149,6 +157,13 @@ mobile.tick(40);
 assert.deepEqual([phone.width,phone.height],[1050,585]);
 assert.equal(mobile.frame[14],256);
 assert.equal(mobile.frame[22],64);
+
+mobile.elements.gallery.onclick(tap);
+mobile.tick(60);
+assert.ok(mobile.frame[2] > 27 && mobile.frame[6] > 0);
+mobile.elements.gallery.onclick(tap);
+mobile.tick(80);
+assert.ok(mobile.frame[2] < 9);
 
 const lowDpr = setup('reduced',{touch:true,dpr:1});
 await lowDpr.visible(true);
@@ -212,7 +227,7 @@ assert.equal(cadence.textContent,'');
 state.elements['close-game'].onclick();
 assert.ok(!cover.hidden && !state.elements.player.hidden && state.elements.player.inert);
 await launch.onclick();
-assert.equal(state.requests,1);
+assert.equal(state.requests,2);
 state.lose('simulated device loss');
 await new Promise(resolve => setImmediate(resolve));
 assert.ok(!fallback.hidden && !cover.hidden && state.elements.player.hidden);

@@ -22,15 +22,25 @@ enum KeyCode {
     KeyM,
     KeyN,
     KeyR,
+    KeyJ,
 }
 use KeyCode::*;
 const KEYS: &[KeyCode] =
-    &[KeyW, KeyA, KeyS, KeyD, ArrowUp, ArrowLeft, ArrowDown, ArrowRight, ShiftLeft, Space, KeyM, KeyN, KeyR];
+    &[KeyW, KeyA, KeyS, KeyD, ArrowUp, ArrowLeft, ArrowDown, ArrowRight, ShiftLeft, Space, KeyM, KeyN, KeyR, KeyJ];
 
 thread_local! {
     static GAME: RefCell<Game> = RefCell::new(Game::default());
     static FRAME: RefCell<frame::Uniforms> = RefCell::new(frame::EMPTY);
     static SHADER: String = format!("{}\n{}", include_str!("../src/gpu/screen.wgsl"), frame::shader());
+}
+
+#[no_mangle]
+pub fn field_ptr() -> *mut u8 {
+    game::gallery::FIELD.with_borrow_mut(|v| v.as_mut_ptr())
+}
+#[no_mangle]
+pub fn field_size() -> usize {
+    game::gallery::SIZE
 }
 
 #[no_mangle]

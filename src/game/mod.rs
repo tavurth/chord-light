@@ -2,6 +2,7 @@
 mod arena;
 mod camera;
 pub(crate) mod frame;
+pub(crate) mod gallery;
 mod lights;
 mod panel;
 mod physics;
@@ -114,6 +115,14 @@ impl Game {
             KeyCode::Space if down => self.kick(),
             KeyCode::KeyR if down => self.restart(false),
             KeyCode::KeyN if down => self.restart(true),
+            KeyCode::KeyJ if down => {
+                let enter = self.player.eye.z < gallery::DOOR;
+                self.player = Player::default();
+                if enter {
+                    self.player.eye.z = gallery::DOOR + 0.9;
+                    self.player.turn(std::f32::consts::PI, -0.43);
+                }
+            }
             KeyCode::KeyM if down => self.mirrors = !self.mirrors,
             _ => self.player.key(key, down),
         }
@@ -130,7 +139,7 @@ impl Game {
         }
         let score = self.score();
         let status = if score == 3 { "Clear!" } else { "Gold into the goal" };
-        format!("{status}  ·  {score}/3     Tab  settings    M  mirrors    WASD  move    Click  kick    G  viewer")
+        format!("{status}  ·  {score}/3     J  jade room    Tab  settings    M  mirrors    WASD  move    Click  kick    G  viewer")
     }
 
     pub fn advance(&mut self, dt: f32) -> bool {

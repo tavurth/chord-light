@@ -65,7 +65,12 @@ impl Player {
         self.velocity = self.velocity.lerp(movement.normalize_or_zero() * speed, 1. - (-20. * dt).exp());
         let limit = bounds - Vec3::splat(Self::RADIUS);
         let old_z = self.eye.z;
-        self.eye = (self.eye + self.velocity * dt).clamp(-limit, limit.with_z(limit.z + 2. * bounds.z));
+        self.eye = (self.eye + self.velocity * dt).clamp(-limit, limit.with_z(super::gallery::BACK - Self::RADIUS));
         self.eye += super::arena::partition(self.eye, Self::RADIUS, old_z);
+        if self.eye.z > super::gallery::DOOR {
+            for y in [Self::RADIUS, 0.75, 1.18, self.eye.y] {
+                self.eye += super::gallery::contact(self.eye.with_y(y), Self::RADIUS, true);
+            }
+        }
     }
 }
