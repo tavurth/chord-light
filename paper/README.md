@@ -40,7 +40,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
 Open the page via localhost or HTTPS. Direct file access keeps the static
-comparison. **Play arena** loads the module only on demand. The adapter
+comparison. The arena previews behind the title while the header is visible.
+**Play arena** takes control of the same game. With reduced motion enabled,
+the site waits for Play before loading WebAssembly. The adapter
 in `web/lib.rs` shares the desktop simulation, shader source and uniforms.
 `docs/arena.js` handles WebGPU presentation, input and fullscreen.
 The live slider reads its initial value and upper bound from Rust.

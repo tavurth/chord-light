@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="darkreader-lock" content="true">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="An illustrated study of reusing light transport across rays and frames, from a Cornell box to a real-time room of mirrors.">
 <title>Chordlight · Reusing Light Transport Across Rays and Frames</title>
@@ -9,7 +10,7 @@
 </head>
 <body id="top">
 <a class="skip" href="#abstract">Skip to paper</a>
-<header>
+<header id="stage">
 <div id="cover">
 <nav aria-label="Publication">
 <a class="wordmark" href="#top">
@@ -20,37 +21,26 @@ Chordlight</a>
 </nav>
 <div class="hero">
 <div class="headline">
-<p class="tag">An interactive rendering study</p>
-<h1>Reusing light transport across <i>rays and frames</i></h1>
+<p class="tag">Interactive rendering study</p>
+<h1>Reusing light<br>transport across<br><i>rays and frames</i></h1>
 <p class="author">Will Whitty <span>Independent Researcher</span></p>
-<div class="actions"><button id="launch" hidden>▶ &nbsp; Play arena</button>
+<div class="actions">
+<button id="launch" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 3a1 1 0 0 1 1.5-.87l15 9a1 1 0 0 1 0 1.74l-15 9A1 1 0 0 1 5 21Z"/></svg><span id="play-label">Play arena</span></button>
 <a href="#abstract" class="start">Read the paper &nbsp; ↓</a></div>
+<p id="mission" hidden>Kick three gold balls into the glowing goal.</p>
 <div class="fallback" id="fallback" role="status">
 <strong id="notice">Enable JavaScript and WebGPU to play.</strong>
-<p>Try a WebGPU-enabled browser such as Chrome, Edge or Safari. Or run this from a local clone and press <kbd>G</kbd>.</p>
+<p>Try a browser with WebGPU enabled. Or run this from a local clone and press <kbd>G</kbd>.</p>
 <code>cargo run --release --features gpu -- --spin --shells</code>
 </div>
 </div>
-<div class="experiment">
-<div id="comparison">
-<img id="room" src="figures/mirrors.png" alt="View into a neon mirror room with six bounces" width="768" height="768">
-<div class="controls">
-<div id="switches" role="group" aria-label="Mirror room comparison" hidden>
-<button aria-pressed="true" data-depth="6" data-image="mirrors">6 bounces</button>
-<button aria-pressed="false" data-depth="64" data-image="mirrors-64">64 bounces</button>
 </div>
-<noscript>6 bounces</noscript>
-<output id="timing" aria-live="polite"></output>
+<button id="motion" hidden>Pause preview</button>
 </div>
-<p class="note">24 balls · M4 Max · Native offscreen draw at 1536 × 1536</p>
-</div>
-</div>
-</div>
-</div>
-<div id="player" hidden>
+<div id="player" hidden inert>
 <div class="controls"><span id="score" aria-live="polite">Gold 0 / 3</span><span id="cadence" title="Mean interval between browser animation frames"></span>
-<label for="depth">Bounces <span id="depth-value"></span></label>
-<input id="depth" type="range" min="1" step="1">
+<div class="bounce-control"><label for="depth">Bounces <span id="depth-value"></span></label>
+<input id="depth" type="range" min="1" step="1"></div>
 <button id="settings">Settings</button>
 <button id="expand">Fullscreen</button><button id="close-game">Exit</button></div>
 <canvas id="court" tabindex="0" width="768" height="768" aria-label="Kick all three gold balls into the amber goal" aria-describedby="help"></canvas>
@@ -62,7 +52,7 @@ Chordlight</a>
 <button data-key="KeyD" aria-label="Move right">→</button>
 <button data-key="Space">Kick</button><button data-key="KeyM">Mirrors</button>
 </div>
-<p class="note" id="help">WASD to move · Drag to aim · Tap or Space to kick · Back up into the mirror room · Esc to exit</p>
+<p class="note" id="help">WASD to move · Mouse or drag to aim · Click or Space to kick · Esc to release or exit</p>
 </div>
 </div>
 </header>
@@ -89,20 +79,21 @@ Chordlight</a>
 </main>
 <footer><a href="#top">Chordlight ↑</a><a href="chordlight.pdf">Open the PDF ↗</a></footer>
 <script>
-const room = document.querySelector('#room');
+const comparison = document.querySelector('#comparison');
 const controls = document.querySelector('#switches');
 const timings = new Map(Array.from(document.querySelectorAll('#arena tbody tr'),
   r => [r.cells[0].textContent, r.cells[2].textContent]));
 function show(button) {
   const depth = button.dataset.depth;
-  room.src = 'figures/' + button.dataset.image + '.png';
-  room.alt = 'View into a neon mirror room with ' + depth + ' bounces';
+  for (const view of comparison.querySelectorAll('[data-bounces]')) {
+    view.hidden = view.dataset.bounces !== depth;
+  }
   document.querySelector('#timing').value = timings.get(depth) + ' ms';
   for (const b of controls.children) b.setAttribute('aria-pressed', b === button);
 }
 for (const b of controls.children) b.addEventListener('click', () => show(b));
 show(controls.firstElementChild);
-controls.hidden = false;
+controls.parentElement.hidden = false;
 const chapters = Array.from(document.querySelectorAll('article > section'));
 function track() {
   let current = chapters[0];

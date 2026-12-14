@@ -54,6 +54,21 @@ def figure(names, caption, number, web):
     for path in paths:
         assert (DOCS / path).is_file(), path
     if web:
+        if names == "mirrors mirrors-64":
+            views = "".join(
+                f'<a data-bounces="{depth}" href="{path}"><img src="{path}" alt="{ALT[name]}" loading="lazy"></a>'
+                for name, path, depth in zip(images, paths, (6, 64))
+            )
+            return f"""<figure id="comparison">
+{views}
+<div class="comparison-bar" hidden>
+<div id="switches" role="group" aria-label="Mirror room comparison">
+<button data-depth="6">6 bounces</button><button data-depth="64">64 bounces</button>
+</div>
+<output id="timing" aria-live="polite"></output>
+</div>
+<figcaption><b>Fig. {number:02}</b> The same mirror room at six and 64 bounces. Look between the repeated luminous frames. Times are native offscreen draws with 24 balls at 1536 × 1536 on an M4 Max.</figcaption>
+</figure>"""
         items = "".join(f'<a href="{p}"><img src="{p}" alt="{ALT[i]}" loading="lazy"></a>'
                         for i, p in zip(images, paths))
         mode = "pair" if len(paths) > 1 else ("chart" if names == "glass-indices" else "strip")

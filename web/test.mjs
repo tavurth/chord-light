@@ -13,7 +13,8 @@ for (const file of ["gpu/screen","game/court","game/lights","game/balls","game/m
   assert.ok(shader.includes(read("src/" + file + ".wgsl").toString()), file);
 }
 const start = frame();
-assert.equal(start[14],24);
+assert.equal(start[14],96);
+assert.equal(start[19],256);
 assert.equal(start[22],6);
 assert.equal(start[23],64);
 for (const [width,height] of [[960,540],[375,730]]) {
@@ -44,7 +45,7 @@ g.pointer(560,540,0);
 g.pointer(560,634,1);
 g.pointer(560,634,0);
 assert.equal(frame()[22],64);
-assert.equal(frame()[14],96);
+assert.equal(frame()[14],256);
 assert.deepEqual(frame(0.1),frame());
 assert.equal(g.pointer(476,698,1),0);
 assert.equal(frame()[15],0);

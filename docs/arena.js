@@ -1,8 +1,11 @@
 // The Rust module owns the game, uniform layout and shader. The page owns
-// input and presentation. A visitor reading the paper pays no GPU cost.
+// input and presentation. The preview and the game share a canvas and simulation.
 (() => {
   const el = id => document.getElementById(id);
   const canvas = el('court'), player = el('player'), launch = el('launch');
+  const cover = el('cover'), motion = el('motion'), label = el('play-label');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let loading, paused = reduced.matches;
   const keys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown',
     'ArrowRight','ShiftLeft','Space','KeyM','KeyN','KeyR'];
   let game, render, dragging, frame = 0, last = 0, panel = false;
@@ -82,13 +85,26 @@
   }
 
   function focus() { canvas.focus({preventScroll:true}); }
+  const locked = () => document.pointerLockElement === canvas;
+  function unlock() {
+    if (locked()) document.exitPointerLock();
+  }
+  function capture(event) {
+    if (!canvas.requestPointerLock || locked() || event?.pointerType === 'touch') return;
+    // Browsers can deny a lock, especially after async startup. Drag still works.
+    try { canvas.requestPointerLock()?.catch(()=>{}); } catch {}
+  }
+  document.addEventListener('pointerlockchange', () => {
+    dragging = null;
+    if (locked() && (panel || !cover.hidden || document.hidden || !visible)) unlock();
+  });
   function release() {
     dragging = null;
     game?.release();
     last = sampleStart = intervals = 0;
     cadence.textContent = '';
   }
-  function settings(open) {
+  function settings(open,event) {
     release();
     panel = open;
     if (open) cadence.textContent = 'Paused';
@@ -96,15 +112,32 @@
     el('settings').textContent = open ? 'Resume' : 'Settings';
     canvas.style.cursor = open ? 'pointer' : 'crosshair';
     focus();
+    if (open) unlock();
+    else capture(event);
     request();
   }
+  function stop() {
+    unlock();
+    release();
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
   function request() {
-    if (visible && !player.hidden && !document.hidden && !frame) frame = requestAnimationFrame(tick);
+    if (visible && render && !player.hidden && !document.hidden && !frame) {
+      frame = requestAnimationFrame(tick);
+    }
   }
   function tick(now) {
     frame = 0;
     if (!visible || player.hidden || document.hidden) return;
     try { render(last ? (now-last)/1000 : 0); } catch (e) { fail(e); return; }
+    if (!cover.hidden) {
+      if (!paused) {
+        last = now;
+        request();
+      }
+      return;
+    }
     if (panel) return;
     if (!last) sampleStart = now;
     else intervals++;
@@ -117,44 +150,78 @@
     last = now;
     request();
   }
+  function pausePreview(value) {
+    paused = value;
+    motion.textContent = paused ? 'Resume preview' : 'Pause preview';
+    motion.setAttribute('aria-pressed',String(paused));
+    if (paused) stop();
+    else request();
+  }
   function close() {
     if (document.fullscreenElement === player) document.exitFullscreen().catch(()=>{});
     player.classList.remove('expanded');
-    release();
-    cancelAnimationFrame(frame);
-    frame = 0;
-    player.hidden = true;
-    el('cover').hidden = false;
-    launch.hidden = false;
-    launch.textContent = '▶  Resume arena';
+    stop();
+    panel = false;
+    game?.panel(false);
+    player.inert = true;
+    cover.hidden = false;
+    label.textContent = 'Resume arena';
+    // Leave the current match frozen behind the title until the player returns.
+    motion.hidden = true;
+    paused = true;
+    request();
     launch.focus({preventScroll:true});
   }
   function fail(error) {
     console.warn('Arena unavailable',error);
-    close();
+    if (cover.hidden) close();
+    stop();
     game = render = undefined;
-    launch.textContent = 'Retry arena';
+    player.hidden = motion.hidden = el('mission').hidden = true;
+    paused = true;
+    label.textContent = 'Retry arena';
     notice('WebGPU playback is unavailable. You can still compare both recorded views.');
   }
-
-  launch.hidden = false;
-  launch.onclick = async () => {
-    launch.disabled = true;
-    launch.textContent = 'Loading…';
+  async function start(play,event) {
+    // A click during shader compilation joins the in-flight preview request.
+    if (play) {
+      launch.disabled = true;
+      label.textContent = 'Loading…';
+    }
     try {
-      if (!render) await init();
-      notice('');
-      el('cover').hidden = true;
+      if (!render) {
+        loading ??= init().catch(fail).finally(() => { loading = null; });
+        await loading;
+      }
+      if (!render) return;
       player.hidden = false;
-      settings(false);
-      player.scrollIntoView({block:'start'});
-    } catch (error) { fail(error); }
-    finally { launch.disabled = false; }
-  };
+      if (play) {
+        notice('');
+        el('mission').hidden = false;
+        cover.hidden = true;
+        player.inert = false;
+        settings(false,event);
+        player.scrollIntoView({block:'start'});
+      } else if (!cover.hidden) {
+        motion.hidden = false;
+        pausePreview(reduced.matches);
+        request();
+      }
+    } finally {
+      if (play) launch.disabled = false;
+    }
+  }
+
+  launch.hidden = el('mission').hidden = false;
+  launch.onclick = e => start(true,e);
+  motion.onclick = () => pausePreview(!paused);
+  reduced.addEventListener('change', e => {
+    if (e.matches && !cover.hidden) pausePreview(true);
+  });
   depth.oninput = () => { game.set_bounces(depth.valueAsNumber); request(); };
   depth.onpointerup = focus;
   el('close-game').onclick = close;
-  el('settings').onclick = () => settings(!panel);
+  el('settings').onclick = e => settings(!panel,e);
   el('expand').onclick = async () => {
     if (document.fullscreenElement === player) await document.exitFullscreen();
     else if (player.classList.contains('expanded')) player.classList.remove('expanded');
@@ -172,18 +239,18 @@
   }
   document.addEventListener('fullscreenchange',resize);
   window.addEventListener('resize',resize);
-  window.addEventListener('blur',release);
-  document.addEventListener('visibilitychange',()=>{ release(); request(); });
+  window.addEventListener('blur',() => { unlock(); release(); });
+  function updateVisibility() {
+    if (!visible || document.hidden) stop();
+    else if (!render && !paused && !loading) return start(false);
+    else request();
+  }
+  document.addEventListener('visibilitychange',updateVisibility);
   canvas.onblur = release;
   new IntersectionObserver(entries => {
     visible = entries[entries.length-1].isIntersecting;
-    if (visible) request();
-    else {
-      release();
-      cancelAnimationFrame(frame);
-      frame = 0;
-    }
-  }).observe(canvas);
+    return updateVisibility();
+  }).observe(el('stage'));
 
   function input(e) {
     if (e.altKey || e.metaKey || e.ctrlKey || (e.shiftKey && e.code==='Tab')) return;
@@ -194,9 +261,10 @@
     if (e.repeat) return;
     if (index >= 0) { game.key(index,down); request(); }
     else if (down && e.code === 'Escape') {
-      if (panel) settings(false);
+      if (locked()) unlock();
+      else if (panel) settings(false,e);
       else close();
-    } else if (down) settings(!panel);
+    } else if (down) settings(!panel,e);
   }
   canvas.onkeydown = canvas.onkeyup = input;
 
@@ -206,11 +274,17 @@
     const scale = 768 / Math.min(r.width,r.height);
     const open = game.pointer(384 + (e.clientX-r.left-r.width/2)*scale,
       384 + (e.clientY-r.top-r.height/2)*scale,button);
-    if (!open) settings(false);
+    if (!open) settings(false,e);
     request();
   }
+  canvas.onmousemove = e => {
+    if (locked() && !panel && cover.hidden) game.look(e.movementX,e.movementY);
+  };
+  canvas.onmousedown = e => {
+    if (locked() && !panel && cover.hidden && e.button === 0) game.key(keys.indexOf('Space'),true);
+  };
   canvas.onpointerdown = e => {
-    if (e.button !== 0 || dragging) return;
+    if (e.button !== 0 || dragging || locked()) return;
     focus();
     canvas.setPointerCapture(e.pointerId);
     dragging = {id:e.pointerId,x:e.clientX,y:e.clientY,distance:0};
@@ -229,7 +303,10 @@
   canvas.onpointerup = e => {
     if (dragging?.id !== e.pointerId) return;
     if (panel) point(e,0);
-    else if (dragging.distance < 5) game.key(keys.indexOf('Space'),true);
+    else if (dragging.distance < 5) {
+      game.key(keys.indexOf('Space'),true);
+      capture(e);
+    }
     dragging=null;
   };
   canvas.onpointercancel = release;

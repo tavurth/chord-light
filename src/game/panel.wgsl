@@ -28,7 +28,8 @@ fn slider(p: vec2f, bg: vec3f, count: u32, t: f32, accent: vec3f) -> vec3f {
     let knob = length(p-vec2f(x,0));
     rgb = mix(rgb,accent,1.0-smoothstep(10.5,11.5,knob));
     rgb = mix(rgb,vec3f(0.9,0.96,1.0),1.0-smoothstep(5.5,6.5,knob));
-    if count>=10u { rgb = mix(rgb,accent,glyph(p-vec2f(524,-55),digit(count/10u),4.0)); }
+    if count>=100u { rgb = mix(rgb,accent,glyph(p-vec2f(504,-55),digit(count/100u),4.0)); }
+    if count>=10u { rgb = mix(rgb,accent,glyph(p-vec2f(524,-55),digit(count/10u%10u),4.0)); }
     return mix(rgb,accent,glyph(p-vec2f(544,-55),digit(count%10u),4.0));
 }
 

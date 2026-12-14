@@ -11,6 +11,7 @@ function setup(mode) {
   for (const [tag,id] of html.matchAll(/<[^>]+ id="([^"]+)"[^>]*>/g)) {
     assert.ok(!elements[id], 'duplicate id ' + id);
     elements[id] = {
+      inert:tag.includes(' inert'), setAttribute:noop,
       hidden:tag.includes(' hidden'), children:[], style:{}, classList:{remove:noop},
       focus:noop, scrollIntoView:noop, setPointerCapture:noop,
       get valueAsNumber() { return Number(this.value); }
@@ -27,6 +28,21 @@ function setup(mode) {
   });
 
   const state = {elements, requests:0};
+  const listeners = {};
+  const document = {
+    getElementById:id => elements[id],
+    addEventListener:(event,cb) => { listeners[event] = cb; },
+    exitPointerLock() {
+      this.pointerLockElement = null;
+      listeners.pointerlockchange();
+    }
+  };
+  court.requestPointerLock = async () => {
+    if (mode === 'denied') throw Error('blocked');
+    document.pointerLockElement = court;
+    listeners.pointerlockchange();
+  };
+  state.document = document;
   const device = {
     limits:{maxTextureDimension2D:8192},
     lost:new Promise(resolve => { state.lose = resolve; }),
@@ -51,9 +67,10 @@ function setup(mode) {
     }
   };
   runInNewContext(read('arena.js').toString(), {
-    window:{isSecureContext:true,WebAssembly,devicePixelRatio:1,addEventListener:noop},
+    window:{isSecureContext:true,WebAssembly,devicePixelRatio:1,addEventListener:noop,
+      matchMedia:() => ({matches:mode === 'reduced',addEventListener:noop})},
     location:{protocol:mode === 'local' ? 'file:' : 'https:'},
-    document:{getElementById:id => elements[id],addEventListener:noop},
+    document,
     navigator:{gpu:mode === 'unsupported' ? null : gpu},
     fetch:async name => {
       state.requests++;
@@ -72,19 +89,56 @@ function setup(mode) {
 
 for (const mode of ['unsupported','local','no adapter']) {
   const state = setup(mode);
-  const {launch,fallback,cover,player,room} = state.elements;
+  const {launch,fallback,cover,player,comparison} = state.elements;
   if (!launch.hidden) await launch.onclick();
-  assert.ok(player.hidden && !fallback.hidden && !cover.hidden && !room.hidden, mode);
+  assert.ok(player.hidden && !fallback.hidden && !cover.hidden && !comparison.hidden, mode);
   assert.equal(state.requests,0);
 }
+
+const reduced = setup('reduced');
+await reduced.visible(true);
+assert.equal(reduced.requests,0);
+await reduced.elements.launch.onclick({pointerType:'touch'});
+assert.equal(reduced.requests,1);
+assert.ok(!reduced.document.pointerLockElement);
+
+const denied = setup('denied');
+const preview = denied.visible(true);
+await Promise.all([preview,denied.elements.launch.onclick()]);
+assert.equal(denied.requests,1);
+assert.ok(denied.elements.cover.hidden && !denied.document.pointerLockElement);
+denied.tick(10);
+const drag = {pointerId:2,button:0,clientX:30,clientY:30};
+denied.elements.court.onpointerdown(drag);
+denied.elements.court.onpointermove({...drag,clientX:100});
+denied.elements.court.onpointerup(drag);
+denied.tick(30);
+assert.notEqual(denied.frame[4],0);
 
 const state = setup('supported');
 const {launch,fallback,court,cover,settings,depth,cadence} = state.elements;
 assert.equal(state.requests,0);
+await state.visible(true);
+assert.ok(!cover.hidden && state.elements.player.inert && !state.elements.motion.hidden);
+state.tick(1);
+assert.equal(state.frame[14],96);
+assert.ok(!state.document.pointerLockElement);
+state.elements.motion.onclick();
+assert.equal(state.tick,null);
+state.elements.motion.onclick();
+assert.ok(state.tick);
 await launch.onclick();
-assert.ok(cover.hidden && fallback.hidden);
-state.visible(true);
+assert.ok(cover.hidden && fallback.hidden && !state.elements.player.inert);
+assert.equal(state.document.pointerLockElement,court);
+court.onmousemove({movementX:20,movementY:0});
 for (let t=10; t<=510; t+=20) state.tick(t);
+assert.notEqual(state.frame[4],0);
+court.onkeydown({code:'Escape',type:'keydown',preventDefault:noop});
+assert.ok(!state.document.pointerLockElement && cover.hidden);
+const click = {button:0,pointerId:3,clientX:50,clientY:100,pointerType:'mouse'};
+court.onpointerdown(click);
+court.onpointerup(click);
+assert.equal(state.document.pointerLockElement,court);
 assert.equal(cadence.textContent,'50 fps · 20.0 ms/frame');
 assert.equal(depth.valueAsNumber,6);
 assert.equal(Number(depth.max),64);
@@ -96,23 +150,27 @@ for (const [width,height,x,y,limit] of [[1024,768,336,540,1],[768,1024,560,668,6
   court.clientWidth = width;
   court.clientHeight = height;
   settings.onclick();
+  assert.ok(!state.document.pointerLockElement);
   const e = {pointerId:1,button:0,clientX:x,clientY:y};
   court.onpointerdown(e);
   court.onpointerup(e);
   state.tick(540);
   assert.equal(depth.valueAsNumber,limit);
   settings.onclick();
+  assert.equal(state.document.pointerLockElement,court);
 }
 state.visible(false);
+assert.ok(!state.document.pointerLockElement);
 assert.equal(state.tick,null);
 state.visible(true);
 state.tick(4000);
 assert.equal(cadence.textContent,'');
 state.elements['close-game'].onclick();
-assert.ok(!cover.hidden && state.elements.player.hidden);
+assert.ok(!cover.hidden && !state.elements.player.hidden && state.elements.player.inert);
 await launch.onclick();
 assert.equal(state.requests,1);
 state.lose('simulated device loss');
 await new Promise(resolve => setImmediate(resolve));
 assert.ok(!fallback.hidden && !cover.hidden && state.elements.player.hidden);
-console.log('Header startup, fallbacks, frame pacing, sliders, pause and device loss passed');
+assert.ok(!state.document.pointerLockElement);
+console.log('Header preview, pointer lock, drag, fallbacks, frame pacing, sliders, pause and device loss passed');

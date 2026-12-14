@@ -19,6 +19,19 @@ fn kick_goal_and_reset() {
 }
 
 #[test]
+fn crowded_layouts_leave_the_opening_shot_clear() {
+    let mut game = Game::with_balls(arena::MAX);
+    for _ in 0..4 {
+        game.kick();
+        for _ in 0..120 {
+            game.advance(STEP);
+        }
+        assert_eq!(game.score(), 1);
+        game.key(KeyCode::KeyN, true);
+    }
+}
+
+#[test]
 fn balls_bounce_off_rails_and_transfer_momentum() {
     let mut g = Game::default();
     let r = g.balls[0].radius;
@@ -165,7 +178,7 @@ fn mirror_cost() {
     });
     let target = texture.create_view(&Default::default());
     let court = Court::new(device, format);
-    let mut g = Game::default();
+    let mut g = Game::with_balls(24);
     g.look((std::f64::consts::PI / 0.0025, -60.));
     g.key(KeyCode::KeyW, true);
     for _ in 0..12 {
@@ -177,7 +190,7 @@ fn mirror_cost() {
     // measurement control, outside the playable range of the slider.
     let original = g.balls.clone();
     let mut crowded = original.clone();
-    arena::resize(&mut crowded, arena::MAX, g.player.eye, g.seed);
+    arena::resize(&mut crowded, 96, g.player.eye, g.seed);
     let scenes = [Vec::new(), original, crowded];
     let depths = [1, 6, 12, 24, MAX_BOUNCES];
     let mut times = [[[0.; 11]; 3]; 5];

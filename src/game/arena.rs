@@ -8,10 +8,12 @@ pub(super) const GOAL: f32 = 2.15;
 pub(super) const BAR: f32 = 2.8;
 pub(super) const REACH: f32 = 2.15;
 pub(super) const MIN: usize = 3;
-pub(super) const MAX: usize = 96;
-pub(super) const DEFAULT: usize = 24;
+pub(super) const MAX: usize = 256;
+pub(super) const DEFAULT: usize = 96;
 
-fn opening() -> [Ball; DEFAULT] {
+const GOLD_RADIUS: f32 = 0.46;
+
+fn opening() -> [Ball; 24] {
     let chrome = Metal(Vec3::new(0.82, 0.88, 0.98));
     let red = Metal(Vec3::new(0.89, 0.055, 0.09));
     let blue = Metal(Vec3::new(0.055, 0.26, 0.95));
@@ -20,9 +22,9 @@ fn opening() -> [Ball; DEFAULT] {
     let ice = Glass(Vec3::new(0.65, 0.92, 1.), 1.33);
     let violet = Glass(Vec3::new(0.54, 0.2, 0.93), 1.67);
     [
-        Ball::new(0., 4.85, 0.46, Gold),
-        Ball::new(-3.1, -2.4, 0.46, Gold),
-        Ball::new(3.5, -4.7, 0.46, Gold),
+        Ball::new(0., 4.85, GOLD_RADIUS, Gold),
+        Ball::new(-3.1, -2.4, GOLD_RADIUS, Gold),
+        Ball::new(3.5, -4.7, GOLD_RADIUS, Gold),
         Ball::new(-1.85, 3.32, 0.61, jade),
         Ball::new(1.62, 3.65, 0.55, chrome),
         Ball::new(-3.6, 2.18, 0.56, clear(1.33)),
@@ -64,7 +66,9 @@ fn extra(placed: &[Ball], eye: Vec3, seed: u32) -> Ball {
     };
     let radius = 0.24 + 0.39 * rng.next();
     let fits = |b: &Ball| {
-        (b.p - eye).with_y(0.).length() > b.radius + 0.48
+        // Leave the opening shot clear even when the court is crowded.
+        (b.p.z > BOUNDS.z || b.p.x.abs() > b.radius + GOLD_RADIUS + 0.04)
+            && (b.p - eye).with_y(0.).length() > b.radius + 0.48
             && placed.iter().all(|a| a.radius == 0. || a.p.distance(b.p) > a.radius + b.radius + 0.04)
     };
     for _ in 0..96 {
@@ -96,7 +100,7 @@ pub(super) fn resize(balls: &mut Vec<Ball>, count: usize, eye: Vec3, seed: u32) 
     balls.truncate(count);
     let initial = opening();
     while balls.len() < count {
-        let b = if seed == 0 && balls.len() < DEFAULT {
+        let b = if seed == 0 && balls.len() < initial.len() {
             let original = initial[balls.len()];
             if (eye - original.p).with_y(0.).length() > original.radius + 0.4
                 && balls.iter().all(|b| b.p.distance(original.p) > b.radius + original.radius)

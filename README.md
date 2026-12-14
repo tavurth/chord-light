@@ -36,12 +36,14 @@ Full benchmark settings take longer. The built-in scenes need no external models
 The Pages header runs the same Rust arena and WGSL as the desktop viewer.
 From this directory, use `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`,
 open [localhost](http://127.0.0.1:8000/) and choose **Play arena**.
-Drag to aim and tap to kick. The arena starts at six bounces. Move the
+Play captures the mouse where supported. Move to aim, click to kick and
+press Esc to release the mouse. Drag and tap also work without capture.
+The arena starts with 96 balls and six bounces. Move the
 live slider between 1 and 64, or open **Settings** to change the ball count.
 Keyboard input applies while the canvas is focused. The browser reports
 frame intervals measured with requestAnimationFrame. They include display
-pacing and can differ from the native offscreen times on the cover.
-Use **Exit** to return to the recorded comparison. See the
+pacing and can differ from the native offscreen times in the paper.
+Use **Exit** to pause the match and return to the title. The mirror room section compares the recorded views. See the
 [web build instructions](paper/README.md) to refresh the WebAssembly binary.
 
 ## Dependencies
@@ -618,8 +620,8 @@ The Bounces slider sets the mirror limit for camera rays from 1 to 64
 two mirror reflections. Each reflection absorbs some light. A path that
 reaches its limit ends with an estimate of the remaining sky light.
 
-The [arena](src/game/arena.rs) starts with 24 balls. The Balls slider spans
-3 to 96 slots including the three gold targets. Dragging preserves the
+The [arena](src/game/arena.rs) starts with 96 balls. The Balls slider spans
+3 to 256 slots including the three gold targets. Dragging preserves the
 score. Shuffling keeps the gold starting positions and resets the score.
 The starting layout has clear glass with refractive indices of 1.33,
 1.42, 1.52 and 1.76 alongside tinted glass, metal, luminous balls,
@@ -650,6 +652,8 @@ cargo test --release --features gpu -- mirror_cost --ignored --nocapture
 ```
 
 The benchmark rotates through zero, 24 and 96 balls at 1536 × 1536.
+The published timings use the v1.0.0 layouts. New layouts keep the opening
+shot clear of extra balls, which changes the 96-ball scene.
 Each invocation prints nine draws after two warmups per setting, from
 encoding through GPU completion, excluding simulation and presentation.
 The paper pools two invocations. The empty room keeps the lights and mirrors.

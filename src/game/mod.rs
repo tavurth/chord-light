@@ -40,9 +40,15 @@ pub(super) struct Game {
 
 impl Default for Game {
     fn default() -> Self {
+        Self::with_balls(DEFAULT)
+    }
+}
+
+impl Game {
+    pub(crate) fn with_balls(count: usize) -> Self {
         Self {
             player: Player::default(),
-            balls: arena::balls(DEFAULT, 0),
+            balls: arena::balls(count, 0),
             seed: 0,
             ticks: 0,
             panel: Default::default(),
@@ -54,9 +60,7 @@ impl Default for Game {
             bounces: 6,
         }
     }
-}
 
-impl Game {
     pub(crate) fn set_bounces(&mut self, count: u32) {
         self.bounces = count.clamp(1, MAX_BOUNCES);
     }

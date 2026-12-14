@@ -55,7 +55,8 @@ fn viewer_frames() {
     }
     court.draw(device, queue, &target, size, &moving);
     assert!(opening != save("lights"), "the lights should move with the clock");
-    let mut mirrored = game::Game::default();
+    // The published comparison always uses the original 24-ball scene.
+    let mut mirrored = game::Game::with_balls(24);
     mirrored.key(KeyCode::KeyM, true);
     court.draw(device, queue, &target, size, &mirrored);
     assert_ne!(opening, save("mirrored-court"));
