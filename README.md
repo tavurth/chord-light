@@ -4,9 +4,7 @@
 
 Read the [PDF](docs/chordlight.pdf) or open the [illustrated study](docs/index.html). This revision includes a [prior-art review](paper/prior-art.md), a controlled glass benchmark and the [paired measurements](docs/glass-ablation.csv). The preprint and software have independent version numbers.
 
-Archived v1.0.0
-
-[![Preprint DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25172852.svg)](https://doi.org/10.5281/zenodo.25172852)
+[![Preprint DOI (all versions)](https://zenodo.org/badge/DOI/10.5281/zenodo.25172851.svg)](https://doi.org/10.5281/zenodo.25172851)
 
 **[▶ Play here](https://tavurth.github.io/chord-light/)** · [Read the illustrated report](https://tavurth.github.io/chord-light/#abstract) · [Download the PDF](docs/chordlight.pdf) · [Rebuild the publication](paper/README.md)
 
@@ -22,8 +20,7 @@ Kick balls into a room of mirrors and walk through a cloud shaped like the Stanf
 ## What got faster
 
 The [revised paper](https://tavurth.github.io/chord-light/#where-the-bake-gets-faster)
-adds the gallery and the experiments below. The DOI identifies the original
-v1.0.0 preprint. All timings here are local measurements on an Apple M4 Max.
+adds the gallery and the experiments below. All timings here are local measurements on an Apple M4 Max.
 
 | Work measured | Before | After | Where the saving comes from |
 | --- | ---: | ---: | --- |
@@ -41,7 +38,7 @@ setup, submission and GPU completion at 1536 × 1536. See the
 Whitty, W. H. (2026). *Chordlight: Reusing Light Transport Across Rays and Frames*
 (Version 3.1) [Preprint].
 
-The [archived v1.0.0 preprint](https://doi.org/10.5281/zenodo.25172852) has a separate citation.
+The [Zenodo DOI for all versions](https://doi.org/10.5281/zenodo.25172851) points to the latest release. The [archived v1.0.0 preprint](https://doi.org/10.5281/zenodo.25172852) has a separate citation.
 
 See [CITATION.cff](CITATION.cff) for citation metadata and [LICENSE](LICENSE) for the software's MIT license.
 The arena uses a [separately licensed distance field](docs/models/LICENSE.txt)
