@@ -42,7 +42,7 @@ impl Response {
     }
 
     fn rgb(&self, lamps: Lights) -> Vec3 {
-        self.0[0] * lamps[0] + self.0[1] * lamps[1] + self.0[2] * lamps[2] + self.0[3] * lamps[3]
+        rayloom::relight(self.0, lamps)
     }
 }
 
