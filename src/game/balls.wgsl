@@ -6,7 +6,7 @@ struct Hit {
 fn nearest(o: vec3f, d: vec3f, end: vec3f, skip: u32) -> Hit {
     var hit = Hit(1e5, MAX_BALLS);
     for(var base=0u; base<u32(game.status.z); base+=128u){
-        let mask = clipped_candidates(o,end,d,game.bounds.xyz,game.mirrors.y,base/128u);
+        let mask = clipped_candidates(o,end,d,game.mirrors.y,base/128u);
         for(var w=0u; w<4u; w++){
             var word = mask[w];
             while word!=0u {
@@ -112,20 +112,29 @@ fn floor_light(p: vec3f, ray: vec3f, aa: f32) -> vec3f {
     var color = deck(p.xz,aa)+spill(p,vec3f(0,1,0),0.0,MAX_BALLS);
     var shade = 1.0;
     var glow = vec3f(0.0);
-    for(var i=0u; i<u32(game.status.z); i++){
-        let b = game.balls[i].centre;
-        if b.w<=0.0 { continue; }
-        let v = p.xz-b.xz;
-        let dist = length(v);
-        let h = b.y/b.w;
-        if game.balls[i].finish.w < -1.5 {
-            glow += game.balls[i].finish.rgb * (0.46*exp(-1.5*dist/b.w)/h);
-        }
-        let offset = (v-vec2f(0.44,-0.23)*b.y)/b.w;
-        shade *= 1.0-0.45*exp(-0.78*dot(offset,offset)/h)/h;
-        shade *= 1.0-0.87*exp(-1.65*dist*dist/(b.w*b.w))/(h*h);
-        if f32(i)==game.look.w {
-            color += AQUA*(1.5*line(dist-b.w-0.1,0.016,aa)+0.22*exp(-16.0*abs(dist-b.w-0.1)));
+    let bin = vec2u(clamp(p.xz+game.bounds.xz,vec2f(0),vec2f(f32(FLOOR_X-1u),f32(FLOOR_Z-1u))));
+    for(var base=0u; base<u32(game.status.z); base+=128u) {
+        let mask = game.floor_bins[bin.x*MASK_GROUPS+base/128u] &
+                   game.floor_bins[(FLOOR_X+bin.y)*MASK_GROUPS+base/128u];
+        for(var w=0u; w<4u; w++) {
+            var word = mask[w];
+            while word!=0u {
+                let i = base+w*32u+firstTrailingBit(word);
+                word &= word-1u;
+                let b = game.balls[i].centre;
+                let v = p.xz-b.xz;
+                let dist = length(v);
+                let h = b.y/b.w;
+                if game.balls[i].finish.w < -1.5 {
+                    glow += game.balls[i].finish.rgb * (0.46*exp(-1.5*dist/b.w)/h);
+                }
+                let offset = (v-vec2f(0.44,-0.23)*b.y)/b.w;
+                shade *= 1.0-0.45*exp(-0.78*dot(offset,offset)/h)/h;
+                shade *= 1.0-0.87*exp(-1.65*dist*dist/(b.w*b.w))/(h*h);
+                if f32(i)==game.look.w {
+                    color += AQUA*(1.5*line(dist-b.w-0.1,0.016,aa)+0.22*exp(-16.0*abs(dist-b.w-0.1)));
+                }
+            }
         }
     }
     let reflected = bounce(p,reflect(ray,vec3f(0,1,0)),MAX_BALLS);

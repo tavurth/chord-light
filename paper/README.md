@@ -1,6 +1,6 @@
 # Publishing Chordlight
 
-This is preprint v3.1. The [archived preprint](https://zenodo.org/records/25172852)
+This working draft extends preprint v3.1. The [archived preprint](https://zenodo.org/records/25172852)
 and the v1.0.0 release retain the original experiments.
 
 The checked-in site is self-contained. Open [the page](../docs/index.html)
@@ -60,6 +60,32 @@ Check the appearance and WebGPU presentation on a real device separately.
 There is no build step on the host.
 
 ## Measurement record
+
+### Moving-light shadows and geometry checks
+
+Appendix Q uses [the initial run](../docs/shadows-samples.csv) for its
+[median table](../docs/shadows.csv). The [repeat](../docs/shadows-repeat.csv)
+is a separate execution of the same four-way comparison. Both used an Apple
+M4 Max with Metal. Each CSV row holds four elapsed times in milliseconds
+from the same timed round. The configurations in column order are the
+original renderer, first shadows, current shadows on and current shadows
+off. The [harness](compare_history.rs) rotates draw order through
+`1 2 4 3`, `2 3 1 4`, `3 4 2 1`, `4 1 3 2` after numbering those columns
+from one. Each four-round cycle balances position and adjacent pairs.
+
+Run `python3 paper/arena_comparison.py` from this checkout with Git history
+for `944381f` and `623dbb7`, Cargo and a GPU. The script compiles the two
+historical arena modules alongside the current one in a temporary crate.
+Output goes to `target/arena-comparison`. It leaves the recorded data
+intact. An exported source snapshot needs access to both historical
+commits for this particular test.
+
+Appendix R uses `arbitrary_bounds_match_exhaustive_overlap`,
+`simultaneous_edits_reuse_only_stable_addresses` and the ignored GPU
+test `viewer_frames`. The three pictures are the latter test's
+`viewer-generated-0.png` through `viewer-generated-2.png` in
+`target/chordlight`. Each has a matching full-cube control.
+
 
 The [prior-art audit](prior-art.md) maps the manuscript's claims to the source and literature.
 

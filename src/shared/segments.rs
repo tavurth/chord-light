@@ -2,12 +2,19 @@
 //! an object ID, including holes left by removed objects. Rows are also the
 //! upload format for the arena. Off-grid coordinates saturate at either end.
 use glam::Vec3;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "segments/tree.rs"]
+mod tree;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use tree::Tree;
 
 pub(crate) const BINS: usize = 16;
 pub(crate) const ROWS: usize = 6 * BINS;
 
 pub(crate) struct Segments<const WORDS: usize> {
     pub rows: [[u32; WORDS]; ROWS],
+    pub centre: Vec3,
+    pub half: Vec3,
     #[cfg(not(target_arch = "wasm32"))]
     scale: Vec3,
 }
@@ -17,6 +24,25 @@ fn bucket(x: f32) -> usize {
 }
 
 impl<const WORDS: usize> Segments<WORDS> {
+    /// Fit the grid to the occupied bounds. Each leaf keeps its own scale
+    /// so a remote cluster does not set the bin width for the whole scene.
+    pub fn fit(objects: impl Iterator<Item = (usize, Vec3, Vec3)> + Clone) -> Self {
+        let mut lo = Vec3::splat(f32::INFINITY);
+        let mut hi = -lo;
+        for (_, p, r) in objects.clone() {
+            lo = lo.min(p - r);
+            hi = hi.max(p + r);
+        }
+        if !lo.is_finite() {
+            return Self::build(Vec3::ONE, std::iter::empty());
+        }
+        let centre = lo * 0.5 + hi * 0.5;
+        let half = (hi - centre).max(centre - lo).max(Vec3::splat(0.0001));
+        let mut grid = Self::build(half, objects.map(|(id, p, r)| (id, p - centre, r)));
+        grid.centre = centre;
+        grid
+    }
+
     /// The resolution covers [-half, half]. Objects may extend outside it.
     /// Supply (id, centre, half extents) in one coordinate system.
     pub fn build(half: Vec3, objects: impl IntoIterator<Item = (usize, Vec3, Vec3)>) -> Self {
@@ -46,6 +72,8 @@ impl<const WORDS: usize> Segments<WORDS> {
         }
         Self {
             rows,
+            centre: Vec3::ZERO,
+            half,
             #[cfg(not(target_arch = "wasm32"))]
             scale,
         }
@@ -55,8 +83,8 @@ impl<const WORDS: usize> Segments<WORDS> {
     /// the box along all three axes. Survivors still require intersection.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn candidates(&self, a: Vec3, b: Vec3) -> [u32; WORDS] {
-        let lo = a.min(b) * self.scale;
-        let hi = a.max(b) * self.scale;
+        let lo = (a.min(b) - self.centre) * self.scale;
+        let hi = (a.max(b) - self.centre) * self.scale;
         let mut result = [u32::MAX; WORDS];
         for axis in 0..3 {
             let offset = axis * 2 * BINS;

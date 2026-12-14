@@ -106,6 +106,8 @@ Shared first-hit decisions removed most of the cost of identifying objects on th
 
 The illumination experiments show a second trade-off. Integrating a cached field reduced sampled error but increased the work along each ray. Reusing an integral recovered some of that time. Precomputing lighting responses paid off only after enough changes within the supported lighting basis. A useful evaluation therefore measures the entire query, includes preparation over the expected lifetime of the data and checks the image against a stated reference.
 
+The arena shows how the baseline changes the answer. With 256 balls after a kick, the revised renderer drew shadows in less time than the original took without them. Disabling shadows in the revised renderer reduced draw time further (Appendix Q).
+
 ## Limitations
 
 The glass ablation uses an orthographic camera, disjoint analytic spheres and a bounded path length. Its identifier sum is a diagnostic with a shortcut unavailable when shading individual samples. Its timing cannot be extrapolated to arbitrary triangle scenes. The 768-square repeats used fixed order. The gallery comparison changed the index and the grouping strategy together. The CPU and GPU results reflect particular scenes and hardware, and selected pixel matches provide regression checks for those views.
@@ -132,11 +134,7 @@ Diffuse reuse spans radiosity (Goral et al., 1984) and irradiance caching (Ward 
 
 In the initial pose, direct visibility took **1.58 ms** with inheritance and **2.79 ms** with individual segments. The masks matched. The complete field took **39.88 ms** to build for 25,757 receivers. Reading 65,536 *known* diffuse hits on one CPU thread took **0.450 ms**, including address calculation, interpolation and RGB writes.
 
-~~~{=html}
-<p><strong>Implementation update.</strong> The block timing below measures a full rebuild. The current CPU implementation can reuse unaffected links when one block or the mirror sphere moves.</p>
-~~~
-
-Generating a camera image adds visibility and sampling. At 256 samples per pixel the field took 265.44 ms against 3,384.94 ms for scalar paths, with linear RGB root mean square error (RMSE) of 0.01337. Moving the lamp cost 9.72 ms to update. Moving the block required a 34.23 ms rebuild. These are room measurements. Extending the hierarchy to a planet and its atmosphere remains open.
+Generating a camera image adds visibility and sampling. At 256 samples per pixel the field took 265.44 ms against 3,384.94 ms for scalar paths, with linear RGB root mean square error (RMSE) of 0.01337. Moving the lamp cost 9.72 ms to update. The original block edit required a 34.23 ms rebuild. Appendix R tests selective updates. These are room measurements. Extending the hierarchy to a planet and its atmosphere remains open.
 
 # B. How many dimensions does light need? {#how-many-dimensions-does-light-need}
 
@@ -258,11 +256,7 @@ The live arena moves the lights and the balls. A fixed image response would expi
 
 Each room has three moving spheres of light with a bright core and a soft halo. As in the quartic fog example by matejlou (2025), the shader integrates a radial density proportional to $(1-r^2)^2$ inside the unit sphere. Clipping the chord at the next hit keeps a foreground ball in front of the glow. Reflection and transmission rays sample the same moving volumes.
 
-~~~{=html}
-<p><strong>Live demo update.</strong> The description below covers the v3.1 benchmark. In the live arena, moving balls now cast approximate soft shadows from each moving light. The shader combines per-light direction masks with segment masks to narrow the blocker search.</p>
-~~~
-
-The shader estimates coloured spill on nearby surfaces and checks the partition at the door. Individual balls do not cast shadows from each moving light. Clear balls in the starting layout use indices 1.33, 1.42, 1.52 and 1.76. Frosted glass blends a diffuse response with transmission. Jade approximates scattering from chord length and lighting at both ends.
+The shader estimates coloured spill on nearby surfaces and checks the partition at the door. The original build omitted ball shadows from these lights. Appendix Q measures the updated shader. Clear balls in the starting layout use indices 1.33, 1.42, 1.52 and 1.76. Frosted glass blends a diffuse response with transmission. Jade approximates scattering from chord length and lighting at both ends.
 
 ## Choosing a stopping point
 
@@ -412,9 +406,49 @@ We checked the shortcut against a full march in the gallery and in a second scen
 
 In separate runs on the M4 Max, the median court draw fell from **3.90 to 3.24 ms**. The gallery fell from **21.39 to 14.29 ms** and the view towards glass from **26.11 to 16.30 ms**. These are complete offscreen draws at 1536 × 1536 with 96 balls, plain surfaces, six camera bounces and two secondary bounces. Each median covers nine draws after two warmups, from CPU submission through GPU completion. Browser frame intervals also include presentation and scheduling.
 
+# Q. What do moving shadows cost? {#moving-shadow-cost}
+
+In the original comparison build, walls blocked moving lights outside the doorway, but balls cast no shadows from those lights. The revised shader intersects the light’s direction masks with the finite segment masks from Appendix L. For each surviving ball it estimates how much of the bright core is covered. Glass and jade tint the transmitted light. This approximation affects direct illumination. It does not trace refracted caustics.
+
+## Four versions of the same draw
+
+**Original** is the build without ball shadows (`944381f`). **First shadows** adds them (`623dbb7`). **Current on** also culls distant floor contact terms, fits segment grids to the balls and bounds statue marches more tightly. **Current off** disables the shadow calculation in that shader while retaining mask construction and upload. Only the last two columns isolate the cost of shading with those masks.
+
+{{shadows}}
+
+The first column gives the ball count and pose. Each time is the median of 32 offscreen draws in milliseconds on an Apple M4 Max using Metal at 1536 × 1536. Each round drew all four versions in a balanced order after four warmup rounds per view. We allowed six camera and two secondary mirror bounces. The kick poses freeze the simulation after 0.5 s. Times include frame preparation, upload, submission and GPU completion. They exclude simulation and presentation.
+
+## When the savings cover the extra work
+
+We computed the percentage reduction within each round, then took the median. Against first shadows, the current shader saved 15.9% and 17.7% in the 96-ball opening and kick poses, and 29.2% and 34.9% at 256 balls. The original floor loop visited every ball per floor pixel. Spatial masks now skip distant contact terms that round to unit attenuation. The comparison includes several changes, so it cannot assign the entire saving to floor culling.
+
+With 256 balls after the kick, **current on beat the original in all 32 rounds** (15.7% median saving). A second run gave 31 of 32 and 11.5%. The smaller opening advantage of 1.3% reversed to a 0.4% cost on repeat. Both 96-ball court poses remained slower than the original. The current shader with shadows off was faster in every court round. In the gallery and glass views the current version beat the original in only 17 and 18 of 32 rounds, respectively.
+
+# R. Do the bounds transfer to new geometry? {#geometry-checks}
+
+A useful bound must retain every potential hit as the geometry changes. We checked three different failure modes by comparing candidate sets, rendered pixels and cached lighting with controls that bypass the shortcut under test.
+
+## Sparse and clustered objects
+
+The CPU tree splits objects at the median along the widest spread of centres. Each node fits a 16-bin grid per axis to its contents. A bit selects a child or, at a leaf, an original object ID. The GPU arena fits grids to groups of 128 IDs each frame and retains a 256-ball limit.
+
+We generated sets of 0, 1, 32, 33, 1,024 and 4,097 objects with sparse IDs, flat clusters and point bounds. For each set, 256 queries included zero-length segments, axis-parallel segments and long diagonals. Across all 1,536 queries, the tree retained every object whose box overlapped the segment’s endpoint box. Extra candidates still require exact intersection tests.
+
+## Replacing a distance field
+
+The loader derives a sphere and four horizontal bands from each 128³ distance field, allowing for trilinear filtering. The shader keeps the first sample fixed and shortens the march at the last possible exit. We replaced the packaged scans after the bounds cache had been used.
+
+[[generated-0 generated-1 generated-2 | Replacement fields at 768 × 768. A wide box, two separated spheres and a thin slab test coverage near the cube edges, across gaps and along narrow features.]]
+
+All three images matched the full-cube control byte for byte. The control also enabled all active ball candidates. These tests check culling for the sampled views. Both paths use the same distance samples and marching rule.
+
+## Editing cached geometry
+
+In the Cornell room we changed both blocks, the mirror and the lamp together over 12 steps at grid side 16 with 97 directions. Each update retraced fewer links than a full bake. Every link and both lighting arrays matched a fresh bake. When a resize changed receiver addresses, the renderer retraced the full field. This test covers the Cornell surface model.
+
 # Reproducing the experiments
 
-The standalone package is **chordlight**. Its built-in scenes require no model downloads. Run these commands from the repository root with Rust and Cargo installed. A comparison strip needs a system TrueType font. Set `CORNELL_FONT` to a font path if automatic discovery fails.
+Run these commands from the [Chordlight repository](https://github.com/tavurth/chord-light) with Rust and Cargo. The built-in scenes ship with the code. If font discovery fails, set `CORNELL_FONT` to a TrueType file.
 
 ~~~sh
 cargo test --locked --release glass_ablation -- --ignored --nocapture
@@ -428,27 +462,27 @@ cargo run --release --features gpu -- --cloud-gpu target/chordlight 640
 cargo run --release --features gpu -- --spin --shells --uncapped
 ~~~
 
-Use version 1.0.0 for the original mirror table. At `6be6aa5` use `shared_interior` for classification and `gallery_cost` for the rabbits. Compare `mirror_cost` at `00092a3` and `cdce50f` for the masks. Use `texture_cost` at `7e37a65` for finishes. Run `viewer_frames` in this revision for cloud images. Run separately.
+Use v1.0.0 for the original mirror table. At `6be6aa5` run `shared_interior` and `gallery_cost`. Compare `mirror_cost` at `00092a3` and `cdce50f`. Use `texture_cost` at `7e37a65` for finishes. Run each GPU test separately, substituting the test name below.
 
 ~~~sh
-cargo test --release --features gpu mirror_cost -- --ignored --nocapture
+cargo test --release --features gpu viewer_frames -- --ignored --nocapture
 ~~~
+
+For Appendix Q, run `python3 paper/arena_comparison.py` with both historical commits available. Appendix R uses the CPU tests and `viewer_frames`, which also saves the cloud images.
 
 ## In the browser
 
-Select **Play arena** on the web edition. Try a kick before moving. Back through the cyan door and slide from six bounces to 64. Drag to aim and tap to kick. WebAssembly runs the Rust game and WebGPU draws it. The live counter measures browser frame intervals, including display pacing. The saved views work without WebGPU.
+Select **Play arena**, kick a ball and back through the cyan door. The browser counter includes display pacing. WebAssembly runs the simulation and WebGPU draws the scene. Saved views remain available without WebGPU.
 
 ## At the keyboard
 
-In the viewer, use Left and Right to select a mesh. Space pauses the orbit. Tab cycles the GPU preview, CPU transfer and scalar reference. Press **G** to play. Move with WASD, sprint with Shift, aim with the mouse and kick with Space or a click. Back up with **S** to enter the mirror room. **M** toggles mirrored court walls.
-
-In the arena, **Tab** pauses play. Drag the sliders or use Up and Down to select and Left and Right to adjust. **R** replays a layout. **N** shuffles the extra balls and light paths. **G** returns to the viewer.
+In the viewer, Left and Right select meshes, Space pauses the orbit and Tab cycles rendering modes. Press **G** to enter or leave the arena. Move with WASD, sprint with Shift, aim with the mouse and kick with Space or a click. **M** toggles mirrored court walls. **Tab** opens settings. **R** replays the layout and **N** shuffles balls and lights.
 
 ## Source and scope
 
-The source tree separates scene descriptions, shared sampling, reference paths, CPU methods, GPU passes, benchmarks, the window and the game. The repository README maps experiments to files and gives the optional closed PLY workflow. The gallery ships a derived field and images of the Stanford Bunny from the Stanford University Computer Graphics Laboratory under [separate terms](https://graphics.stanford.edu/data/3Dscanrep/). The source scan is omitted.
+The repository README maps experiments to files and describes the closed PLY workflow. The gallery includes derived data and images of the Stanford Bunny under [separate terms](https://graphics.stanford.edu/data/3Dscanrep/). The source scan is omitted.
 
-The experiments began in Cascade (checkpoint `7d4a29d4`). The empty-room controls and repeat runs were added after extraction into Chordlight. CPU comparisons come from separate runs of the individual experiments. Compare columns within a run. Each uses finite sampling and bounded paths. The static field, turntable and arena answer distinct questions and have different error sources.
+The experiments began in Cascade (checkpoint `7d4a29d4`). Chordlight adds empty-room controls and repeat runs. Compare CPU timings within each experiment. The static field, turntable and arena use different approximations and bounded paths.
 
 # References
 

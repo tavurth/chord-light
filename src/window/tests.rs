@@ -192,6 +192,34 @@ fn viewer_frames() {
     // Loading another volume must leave the first one's bounds intact.
     court.draw(device, queue, &target, size, &pose);
     assert!(opening == save("game-revisited"));
+    // Replace the packaged scans after the bounds cache has been used.
+    // Exercise displaced, disconnected and thin surfaces near cube edges.
+    use game::gallery::{self, BYTES, SIZE};
+    let mut fields = vec![255; gallery::MODELS * BYTES];
+    for (i, texel) in fields.iter_mut().enumerate() {
+        let p = glam::Vec3::new((i % SIZE) as f32, (i / SIZE % SIZE) as f32, (i / SIZE / SIZE % SIZE) as f32) - 63.5;
+        let distance = match i / BYTES {
+            0 => (p.abs() - glam::Vec3::new(53., 29., 48.)).max_element(),
+            1 => (p - glam::Vec3::splat(40.)).length().min((p + glam::Vec3::splat(40.)).length()) - 19.,
+            _ => (p.abs() - glam::Vec3::new(2., 58., 45.)).max_element(),
+        };
+        *texel = (127.5 + distance * 8.).round() as u8;
+    }
+    let original = gallery::replace_fields(fields);
+    let custom = game::Court::new(device, queue, format);
+    let mut test = game::Game::with_balls(3);
+    test.key(KeyCode::KeyJ, true);
+    let mut last = None;
+    for id in 0..gallery::MODELS {
+        custom.draw(device, queue, &target, size, &test);
+        let accelerated = save(&format!("generated-{id}"));
+        custom.draw_shadow_control(device, queue, &target, size, &test, true);
+        assert!(accelerated == save(&format!("generated-{id}-full")), "generated field {id}");
+        assert!(last.as_ref() != Some(&accelerated));
+        last = Some(accelerated);
+        test.key(KeyCode::KeyV, true);
+    }
+    gallery::replace_fields(original);
     let pipeline = screen::pipeline(device, format, include_str!("still.wgsl"));
     let mut image = still::Still::new(device, &pipeline, size);
     let scenes = scenes::load(None, 32).unwrap();

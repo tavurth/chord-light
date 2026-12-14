@@ -30,18 +30,22 @@ impl Field {
     // Changes to face dimensions or floor contact can renumber every
     // destination. Fall back to a fresh bake in those cases.
     pub(super) fn move_geometry(&mut self, next: Room) -> usize {
-        let mut block = None;
+        let grid = Directory::build(&next, self.side);
+        if !self.grid.same_layout(&grid) {
+            self.links = links(&next, &grid, self.count);
+            self.room = next;
+            self.grid = grid;
+            self.solve();
+            return self.grid.solid.iter().filter(|&&s| !s).count() * self.count;
+        }
+        let mut changes = Vec::new();
         for (id, (a, b)) in self.room.blocks.iter().zip(&next.blocks).enumerate() {
             if a != b {
-                if block.is_some() || a.half != b.half || (a.centre.y == a.half.y) != (b.centre.y == b.half.y) {
-                    *self = Self::bake(next, self.side, self.count);
-                    return self.grid.solid.iter().filter(|&&s| !s).count() * self.count;
-                }
-                block = Some((id + 1, Bound::covering(a.centre, b.centre, a.half.length())));
+                let radius = a.half.length().max(b.half.length());
+                changes.push((id + 1, Bound::covering(a.centre, b.centre, radius)));
             }
         }
         let mirror = Bound::covering(self.room.sphere, next.sphere, self.room.radius.max(next.radius));
-        let grid = Directory::build(&next, self.side);
         let samples = directions(self.count);
         // The cone test only needs an approximate direction. Recompute the
         // original sample exactly when tracing, so grazing hits are identical.
@@ -61,7 +65,7 @@ impl Field {
                     row.fill(MISS);
                     return 0;
                 }
-                let moved = block.as_ref().is_some_and(|(id, _)| grid.tags[i] as usize / 6 == *id);
+                let moved = changes.iter().any(|(id, _)| grid.tags[i] as usize / 6 == *id);
                 let all = moved || self.grid.solid[i];
                 let p = grid.positions[i];
                 let n = grid.face(i).n;
@@ -71,10 +75,15 @@ impl Field {
                 let v = n.cross(u);
                 let local = Mat3::from_cols(c * u + s * v, c * v - s * u, n).transpose();
                 let a = mirror.cone(p, local);
-                let b = block.as_ref().map_or(Vec3::ZERO.extend(1.), |(_, bound)| bound.cone(p, local));
+                // Keep the per-receiver scratch space on the stack.
+                let mut cones = next.blocks.map(|_| Vec4::ZERO);
+                for (dst, (_, bound)) in cones.iter_mut().zip(&changes) {
+                    *dst = bound.cone(p, local);
+                }
+                let cones = &cones[..changes.len()];
                 let mut count = 0;
                 for ((word, uv), &d) in row.iter_mut().zip(&samples).zip(&unit) {
-                    if all || d.dot(a.truncate()) >= a.w || d.dot(b.truncate()) >= b.w {
+                    if all || d.dot(a.truncate()) >= a.w || cones.iter().any(|b| d.dot(b.truncate()) >= b.w) {
                         *word = link(&next, &grid, p, hemisphere(n, Vec2::new(uv.x, uv.y + angle)));
                         count += 1;
                     }
@@ -128,6 +137,28 @@ mod tests {
             }
             check(&field, &Field::bake(room, 20, 53));
         }
+    }
+
+    #[test]
+    fn simultaneous_edits_reuse_only_stable_addresses() {
+        let mut room = Room::default();
+        let mut field = Field::bake(room, 16, 97);
+        for i in 0..12 {
+            let k = i as f32;
+            room.blocks[0].rotation = Mat3::from_rotation_y(k * 0.11);
+            room.blocks[0].centre.x = -0.31 + 0.12 * k.sin();
+            room.blocks[1].centre.z = 0.43 + 0.09 * k.cos();
+            room.blocks[1].half.x = 0.275 + 0.01 * k.sin();
+            room.sphere.z = -0.12 + 0.18 * k.cos();
+            room.light_centre.x = 0.1 * k.sin();
+            let retraced = field.update(room);
+            assert!(retraced > 0 && retraced < field.grid.solid.iter().filter(|&&s| !s).count() * field.count);
+            check(&field, &Field::bake(room, 16, 97));
+        }
+        room.blocks[1].half.x *= 0.5;
+        let retraced = field.update(room);
+        assert_eq!(retraced, field.grid.solid.iter().filter(|&&s| !s).count() * field.count);
+        check(&field, &Field::bake(room, 16, 97));
     }
 
     #[test]

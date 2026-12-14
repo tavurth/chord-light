@@ -25,6 +25,27 @@ fn gradient(s: Statue, q: vec3f) -> vec3f {
     return normalize(vec3f(cs.x*n.x+cs.y*n.z,n.y,-cs.y*n.x+cs.x*n.z));
 }
 
+// Intersect four horizontal bands in parallel, in world units along
+// the ray. Only shorten the far limit. Moving the first sample would
+// change the entire sequence of distance-field steps.
+fn band_exit(s: Statue, o: vec3f, d: vec3f, limit: f32) -> f32 {
+    let point = local_dir(s,o-s.centre.xyz);
+    let unit = s.centre.w/128.0;
+    let dir = local_dir(s,d);
+    let inverse = 1.0/select(vec3f(1e-9),dir,abs(dir)>vec3f(1e-9));
+    let k = 4u*u32(s.atlas.z);
+    let x0 = (game.bands[k]*unit-point.x)*inverse.x;
+    let x1 = (game.bands[k+1u]*unit-point.x)*inverse.x;
+    let z0 = (game.bands[k+2u]*unit-point.z)*inverse.z;
+    let z1 = (game.bands[k+3u]*unit-point.z)*inverse.z;
+    let y0 = (vec4f(-65,-33,-1,31)*unit-point.y)*inverse.y;
+    let y1 = (vec4f(-31,1,33,65)*unit-point.y)*inverse.y;
+    let lower = max(max(min(x0,x1),min(y0,y1)),min(z0,z1));
+    let upper = min(min(max(x0,x1),max(y0,y1)),max(z0,z1));
+    let exits = select(vec4f(0),upper,max(lower,vec4f(0))<=min(upper,vec4f(limit)));
+    return max(max(exits.x,exits.y),max(exits.z,exits.w));
+}
+
 fn gallery_hit(o: vec3f, d: vec3f, previous: Hit, wall: f32) -> Hit {
     var best = previous;
     // Cull the whole batch before marching. Neighbouring pixels can step
@@ -52,7 +73,8 @@ fn gallery_hit(o: vec3f, d: vec3f, previous: Hit, wall: f32) -> Hit {
         let lo = min(a,b);
         let hi = max(a,b);
         var t = max(0.0,max(lo.x,max(lo.y,lo.z)));
-        let end = min(min(wall,best.t)/size,min(hi.x,min(hi.y,hi.z)));
+        var end = min(min(wall,best.t)/size,min(hi.x,min(hi.y,hi.z)));
+        if STATUE_BANDS { end = min(end,band_exit(s,o,d,min(wall,best.t))/size); }
         for(var j=0; j<64 && t<end; j++){
             let dist = field(s,origin+dir*t);
             if dist<0.00065 {

@@ -1,8 +1,8 @@
 # Chordlight
 
-**Preprint v3.1 · 14 December 2026**
+**Working draft after v3.1 · 14 December 2026**
 
-Read the [PDF](docs/chordlight.pdf) or open the [illustrated study](docs/index.html). This revision includes a [prior-art review](paper/prior-art.md), a controlled glass benchmark and the [paired measurements](docs/glass-ablation.csv). The preprint and software have independent version numbers.
+Read the [PDF](docs/chordlight.pdf) or open the [illustrated study](docs/index.html). This revision includes a [prior-art review](paper/prior-art.md), a controlled glass benchmark and the [paired measurements](docs/glass-ablation.csv). Appendices Q and R cover [moving-light timings](docs/shadows.csv) and checks on unfamiliar geometry. The preprint and software have independent version numbers.
 
 [![Preprint DOI (all versions)](https://zenodo.org/badge/DOI/10.5281/zenodo.25172851.svg)](https://doi.org/10.5281/zenodo.25172851)
 
@@ -33,7 +33,7 @@ produces geometry once. Only the last row measures a draw, including CPU
 setup, submission and GPU completion at 1536 × 1536. See the
 [measurement record](paper/README.md#measurement-record) for revisions and samples.
 
-## Citation
+## Citation for the released preprint
 
 Whitty, W. H. (2026). *Chordlight: Reusing Light Transport Across Rays and Frames*
 (Version 3.1) [Preprint].
@@ -221,12 +221,13 @@ same wall, every subpixel ray intersects that plane. The renderer keeps
 all samples and tests the ceiling light at each intersection.
 
 A change in light colour or intensity scales the response. Moving the
-panel rebuilds visibility and reuses links. Moving one block or the mirror
+panel rebuilds visibility and reuses links. Editing either or both blocks and the mirror
 sphere [retraces links](src/cpu/transport/motion.rs) that could intersect
 the old or new geometry, including paths via the mirror. The field still
 updates direct visibility and propagates indirect lighting throughout
-the room. Resizing a block, changing its floor contact or editing both
-blocks triggers a fresh bake.
+the room. A resize can reuse links when the receiver layout stays
+stable. A change to any face's start address, width or height triggers
+a full retrace. This cache still uses the Cornell room's surface model.
 
 Run `cargo test --locked --release motion_cost -- --ignored --nocapture`
 to compare ten updates against fresh bakes at side 64 and 256 directions.
@@ -248,8 +249,27 @@ bins. Lookup combines six masks, one per endpoint per axis. Ties and
 out-of-range coordinates keep potential hits. The caller supplies a
 conservative bound and performs its own exact test on every survivor.
 
-* The [arena](src/game/frame.rs) builds 3 KiB of masks per draw for up
-  to 256 balls. The [GPU](src/shared/segments.wgsl) reads them 128 bits
+The [CPU tree](src/shared/segments/tree.rs) fits a separate grid to each
+node. It splits groups of more than 32 objects at the median along the
+longest spread of centres. Each branch mask selects children and each
+leaf mask selects original object IDs. Objects can be sparse, distant
+or unevenly distributed. Rebuild the tree when the bounds change.
+
+```rust
+// Each entry is a unique usize ID, a Vec3 centre and nonnegative Vec3 half extents.
+let tree = crate::shared::segments::Tree::build(objects);
+tree.visit(start, end, &mut |id| {
+    // Perform the exact segment test for this ID and keep the closest hit.
+});
+```
+
+The hierarchy accepts more than 32 objects. The CPU gallery adapter still
+uses a single 32-bit hit mask. The arena has its own fixed GPU layout.
+
+* The [arena](src/game/frame.rs) builds 3 KiB of segment masks per draw
+  for up to 256 balls. Each group of 128 IDs fits its own grid to live
+  ball bounds, including balls beyond the opening room. The
+  [GPU](src/shared/segments.wgsl) reads the masks 128 bits
   at a time and tests IDs in order. It clips the lookup segment to the
   highest occupied point, keeping the original ray for intersections.
   Statue bounds go through the existing
@@ -893,6 +913,79 @@ and presentation.
 | Court | 3.176 | 4.378 |
 | Gallery | 14.156 | 15.194 |
 | Glass | 16.081 | 17.551 |
+
+To isolate the shading cost, run
+`cargo test --locked --release --features gpu shadow_cost -- --ignored --nocapture`.
+Both pipelines prepare and upload the same masks. A shader constant
+disables ball shadows in the control. The test alternates draw order
+and measures 12 pairs after four warmup pairs at each fixed pose.
+The last column gives the median of the within-pair differences.
+These M4 Max Metal results predate floor culling and use the same
+resolution and bounce limits as the table above. The second pose freezes the simulation 0.5 s after
+a kick.
+
+| Balls | Pose | Shadows off (ms) | Shadows on (ms) | Paired difference (ms) |
+| ---: | --- | ---: | ---: | ---: |
+| 96 | Opening | 3.432 | 4.324 | 0.913 |
+| 96 | After kick | 3.383 | 4.268 | 0.891 |
+| 256 | Opening | 5.567 | 7.551 | 1.874 |
+| 256 | After kick | 6.545 | 7.789 | 1.288 |
+
+The floor shader now intersects two masks for unit strips along X and Z.
+Each mask covers both the contact shadow and its displaced lobe. Beyond
+five times the square root of radius times height, each attenuation
+factor rounds to one in single precision for balls at or above the floor.
+Glowing balls and the selected ball stay in every strip.
+
+With moving-light shadows enabled, the same benchmark gave these median
+draw times on the M4 Max. Each entry is the median of three run medians,
+reversing build order for the second pair. Both builds include mask
+preparation and upload. The poses are fixed, with no simulation or
+presentation in the timed interval.
+
+| Balls | Pose | Full floor scan (ms) | Floor masks (ms) | Time saved |
+| ---: | --- | ---: | ---: | ---: |
+| 96 | Opening | 4.340 | 3.653 | 16% |
+| 96 | After kick | 4.290 | 3.355 | 22% |
+| 256 | Opening | 7.546 | 5.040 | 33% |
+| 256 | After kick | 7.537 | 4.671 | 38% |
+
+The gallery bounds each distance field with four horizontal bands.
+Each ray keeps its original first sample and stops at the farthest
+intersected band. A regression test checks the bounds against all three
+packaged scans, including the support needed for trilinear filtering.
+The [loader](src/game/gallery.rs) computes the four bands and the enclosing
+sphere from the R8 distance samples once per atlas. Replacement scans
+must use the existing 128³ format and distance encoding. The browser
+invalidates cached bounds when it requests a new upload pointer.
+
+To check new geometry, run the tests below. The first compares the tree
+with exhaustive box overlaps for up to 4,097 generated objects. The second
+compares simultaneous Cornell edits with fresh bakes. The GPU test swaps
+in a box, two disconnected spheres and a thin slab, then compares pixels
+with full cube bounds and every active ball enabled.
+
+```sh
+cargo test --locked --release arbitrary_bounds_match_exhaustive_overlap
+cargo test --locked --release simultaneous_edits_reuse_only_stable_addresses
+cargo test --locked --release --features gpu viewer_frames -- --ignored --nocapture
+```
+
+Run `cargo test --locked --release --features gpu band_cost -- --ignored --nocapture`
+to alternate draws with and without the band test. The table reports
+the median time saved within each pair and the median percentage saved,
+computed separately over 36 pairs per pose across three runs. The M4 Max
+Metal test uses 1536 × 1536, 96 balls and six primary bounces. GPU load
+varied between runs, so compare timings within pairs.
+
+| View | Secondary limit | Time saved (ms) | Time saved (%) |
+| --- | ---: | ---: | ---: |
+| Court | 2 | −0.01 | −0.3% |
+| Court | 6 | −0.04 | −1.2% |
+| Gallery | 2 | 1.11 | 5.7% |
+| Gallery | 6 | 2.23 | 5.8% |
+| Glass | 2 | 1.89 | 5.1% |
+| Glass | 6 | 1.67 | 4.0% |
 
 The [gallery table](docs/rabbits.csv) predates
 the ball masks and clouds. Run `cargo test --locked --release --features gpu -- texture_cost --ignored --nocapture`

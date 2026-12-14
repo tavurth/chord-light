@@ -67,6 +67,7 @@ fn shadow_mask(i: u32, v: vec3f, group: u32) -> vec4u {
 }
 
 fn visibility(p: vec3f, i: u32, v: vec3f, dist2: f32, skip: u32) -> vec3f {
+    if !BALL_SHADOWS { return vec3f(1); }
     let orb = game.lights[i];
     let core = orb.centre.w*CORE;
     if dist2<1e-8 || min(p.y,orb.centre.y-core)>game.mirrors.y ||
@@ -78,7 +79,7 @@ fn visibility(p: vec3f, i: u32, v: vec3f, dist2: f32, skip: u32) -> vec3f {
         // The segment to any point in the core stays in this box.
         let lo = min(p,orb.centre.xyz-core);
         let hi = max(p,orb.centre.xyz+core);
-        mask &= segment_candidates(lo,hi,game.bounds.xyz,base/128u);
+        mask &= segment_candidates(lo,hi,base/128u);
         // Visit only nonempty words and return as soon as the core is hidden.
         while any(mask!=vec4u(0)) {
             let w = select(select(select(3u,2u,mask.z!=0u),1u,mask.y!=0u),0u,mask.x!=0u);

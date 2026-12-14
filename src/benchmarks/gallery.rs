@@ -5,15 +5,15 @@ use crate::{
     cpu::angular::Index,
     scene::gallery::{pose, Gallery},
 };
-use crate::{cpu::relight::STUDIO, shared::segments::Segments};
+use crate::{cpu::relight::STUDIO, shared::segments::Tree};
 use glam::Vec3;
 use std::{error::Error, path::Path, time::Instant};
 
-fn segment_index(scene: &Gallery) -> Segments<1> {
-    Segments::build(Vec3::ONE, scene.objects.iter().enumerate().map(|(i, obj)| (i, obj.centre, obj.extent())))
+fn segment_index(scene: &Gallery) -> Tree {
+    Tree::build(scene.objects.iter().enumerate().map(|(i, obj)| (i, obj.centre, obj.extent())))
 }
 
-fn indexed(scene: &Gallery, index: &Segments<1>, n: usize, samples: u32) -> Vec<Vec3> {
+fn indexed(scene: &Gallery, index: &Tree, n: usize, samples: u32) -> Vec<Vec3> {
     scene.integrate(Some(index), n, samples, false, |sum, beam| *sum += beam.rgb(STUDIO))
 }
 

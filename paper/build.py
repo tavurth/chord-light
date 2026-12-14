@@ -11,6 +11,9 @@ HERE = Path(__file__).resolve().parent
 DOCS = HERE.parent / "docs"
 SOURCE = (HERE / "report.md").read_text(encoding="utf-8")
 ALT = {
+    "generated-0": "A wide box in the mirror gallery",
+    "generated-1": "Two separated spheres in the central display",
+    "generated-2": "A thin upright slab in the central display",
     "cloud-gpu-strip": "A rabbit formed of white cloud, then seen from the side and lit by a warm evening sky",
     "cloud-court": "A white rabbit floats to the right of the goal among the balls",
     "cloud-gallery": "Two translucent cloud rabbits in front of a cobalt statue and its reflections",
@@ -40,6 +43,7 @@ TABLES = {
     "rabbits": "Median offscreen draw time by view and secondary mirror limit",
     "segments": "Mirror room with 96 balls, median offscreen draw time",
     "finish": "Median offscreen draw time with plain jade and cobalt decoration",
+    "shadows": "Moving-light shadows at 1536 × 1536, median draw time in milliseconds",
 }
 
 
@@ -82,7 +86,9 @@ def table(name, web):
             return "<tr>" + "".join(f"<{tag}>{escape(v)}</{tag}>" for v in values) + "</tr>"
         body = "".join(row(r, "td") for r in rows)
         samples = (f'<a href="{name}-samples.csv" download>Raw samples ↓</a>'
-                   if name in {"arena", "rabbits", "segments", "finish"} else "")
+                   if name in {"arena", "rabbits", "segments", "finish", "shadows"} else "")
+        if name == "shadows":
+            samples += '<a href="shadows-repeat.csv" download>Repeat run ↓</a>'
         if name == "ablation":
             samples = '<a href="glass-ablation.csv" download>Paired trials ↓</a>'
         if name == "bundles":
@@ -130,7 +136,7 @@ def figure(names, caption, number, web):
 </div>
 <figcaption><b>Fig. {number:02}</b> The same mirror room at six and 64 bounces. Look between the repeated luminous frames. Times are native offscreen draws with 24 balls at 1536 × 1536 on an M4 Max.</figcaption>
 </figure>"""
-        mode = "pair" if len(images) > 1 else ("chart" if names == "glass-indices" else "strip")
+        mode = "triple" if len(images) == 3 else "pair" if len(images) > 1 else ("chart" if names == "glass-indices" else "strip")
         # Show four panels as two rows on phones, keeping the full-resolution link.
         split = names in {"base-strip", "gallery-bundles-strip", "shells-strip"}
         items = []
@@ -142,7 +148,9 @@ def figure(names, caption, number, web):
         return (f'<figure><div class="{mode}">{"".join(items)}</div>'
                 f'<figcaption><b>Fig. {number:02}</b> {escape(caption)}</figcaption></figure>')
     width = "0.47" if len(paths) == 2 else ("0.50" if names == "glass-indices" else "1")
-    if names in {"lights mirrors", "cloud-court cloud-gallery"}:
+    if len(images) == 3:
+        width = "0.316"
+    elif names in {"lights mirrors", "cloud-court cloud-gallery"}:
         width = "0.42"
     elif names == "game slider":
         width = "0.39"

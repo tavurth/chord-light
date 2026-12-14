@@ -72,6 +72,10 @@ fn tag(object: usize, n: Vec3) -> usize {
 }
 
 impl Directory {
+    pub(super) fn same_layout(&self, other: &Self) -> bool {
+        self.faces.iter().zip(&other.faces).all(|(a, b)| (a.start, a.width, a.height) == (b.start, b.width, b.height))
+    }
+
     pub fn build(room: &Room, side: usize) -> Self {
         let mut result =
             Self { faces: [Face::default(); 18], positions: Vec::new(), tags: Vec::new(), solid: Vec::new() };

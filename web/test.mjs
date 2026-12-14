@@ -33,6 +33,14 @@ g.cloud_input(1);
 assert.equal(g.cloud_decode(),0);
 g.cloud_release();
 const start = frame();
+// Replacing the atlas must invalidate previously scanned model bounds.
+const replacement = new Uint8Array(data.length).fill(255);
+replacement[0] = 128;
+new Uint8Array(g.memory.buffer,g.field_ptr(),data.length).set(replacement);
+const changed = new Uint32Array(frame().buffer);
+assert.ok(new Uint32Array(start.buffer).some((word,i) => word !== changed[i]));
+new Uint8Array(g.memory.buffer,g.field_ptr(),data.length).set(data);
+assert.deepEqual(frame(),start);
 g.key(16,1);
 assert.equal(g.subject(),1);
 const roman = frame();

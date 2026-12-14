@@ -14,15 +14,24 @@ pub(crate) struct Court {
 
 impl Court {
     pub fn new(device: &Device, queue: &Queue, format: TextureFormat) -> Self {
+        Self::with_shader(device, queue, format, &shader())
+    }
+
+    pub(super) fn with_shader(device: &Device, queue: &Queue, format: TextureFormat, source: &str) -> Self {
         let packed =
             std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/models/stanford-bunny.cloud"))
                 .expect("missing Stanford Bunny cloud");
-        Self::with_volume(device, queue, format, &packed)
+        Self::build(device, queue, format, &packed, source)
     }
 
+    #[cfg(test)]
     pub(crate) fn with_volume(device: &Device, queue: &Queue, format: TextureFormat, packed: &[u8]) -> Self {
+        Self::build(device, queue, format, packed, &shader())
+    }
+
+    fn build(device: &Device, queue: &Queue, format: TextureFormat, packed: &[u8], source: &str) -> Self {
         let (volume, support) = super::clouds::unpack(packed).expect("invalid cloud volume");
-        let pipeline = screen::pipeline(device, format, &shader());
+        let pipeline = screen::pipeline(device, format, source);
         let state = device.create_buffer(&BufferDescriptor {
             label: Some("arena state"),
             size: size_of::<Uniforms>() as u64,

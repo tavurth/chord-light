@@ -149,17 +149,41 @@ fn mirror_room_door_passes_players_and_balls_but_the_wall_stops_both() {
 }
 
 #[test]
+fn empty_and_corner_fields_have_conservative_bounds() {
+    let n = gallery::SIZE;
+    let mut field = vec![255; gallery::BYTES];
+    let empty = gallery::Bounds::scan(&field);
+    assert!(empty.radius < 0.02);
+    for i in [0, n - 1, gallery::BYTES - 1] {
+        field[i] = 129;
+    }
+    let bounds = gallery::Bounds::scan(&field);
+    assert!(bounds.radius > 3f32.sqrt() * 0.5);
+    assert!(bounds.bands[0][0] < -64. && bounds.bands[1][0] > 64.);
+    assert!(bounds.bands[3][3] > 64.);
+    assert!(bounds.bands[0][1] > 64. && bounds.bands[0][2] > 64.);
+}
+
+#[test]
 fn statue_bound_includes_the_trilinear_surface() {
     gallery::FIELD.with_borrow(|bytes| {
         let n = gallery::SIZE;
-        for field in bytes.chunks_exact(gallery::BYTES) {
+        for (field, model) in bytes.chunks_exact(gallery::BYTES).zip(gallery::bounds()) {
+            let bands = model.bands;
             for (i, &d) in field.iter().enumerate() {
-                // The 0.00065 hit threshold is below R8 code 129. At least one
-                // corner of an interpolated hit must be <= 128.
+                // The 0.00065 threshold is below R8 code 129. Pad the
+                // bands by one code and include the full filter footprint.
+                if d <= 129 {
+                    let band = (i / n % n) * 4 / n;
+                    let x = (i % n) as f32 - (n / 2) as f32;
+                    let z = (i / n / n) as f32 - (n / 2) as f32;
+                    assert!(bands[0][band] <= x - 1. && bands[1][band] >= x + 2.);
+                    assert!(bands[2][band] <= z - 1. && bands[3][band] >= z + 2.);
+                }
                 if d <= 128 {
                     let v = Vec3::new((i % n) as f32, (i / n % n) as f32, (i / n / n) as f32);
                     let r = (v - Vec3::splat((n - 1) as f32 * 0.5)).length();
-                    assert!(r + 3f32.sqrt() < gallery::RADIUS * n as f32);
+                    assert!(r + 3f32.sqrt() < model.radius * n as f32);
                 }
             }
         }
@@ -272,6 +296,80 @@ fn offscreen(device: &wgpu::Device, queue: &wgpu::Queue, size: u32) -> (Court, w
         view_formats: &[],
     });
     (Court::new(device, queue, format), texture.create_view(&Default::default()))
+}
+
+fn paired_draws(control: &str) -> impl Fn(&Game, &str) {
+    let timer = crate::gpu::Timer::new().unwrap();
+    let (device, queue) = (&timer.device, &timer.queue);
+    let size = 1536;
+    let (on, target) = offscreen(device, queue, size);
+    let off = Court::with_shader(device, queue, wgpu::TextureFormat::Rgba8UnormSrgb, control);
+    let courts = [off, on];
+    move |game, name| {
+        let (device, queue) = (&timer.device, &timer.queue);
+        let mut samples = [[0.; 12]; 3];
+        for round in 0..16 {
+            let mut pair = [0.; 2];
+            for j in 0..2 {
+                let i = (round + j) % 2;
+                let start = std::time::Instant::now();
+                courts[i].draw(device, queue, &target, size, game);
+                device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+                pair[i] = start.elapsed().as_secs_f64() * 1e3;
+            }
+            if round >= 4 {
+                for (row, ms) in samples.iter_mut().zip([pair[0], pair[1], pair[1] - pair[0]]) {
+                    row[round - 4] = ms;
+                }
+            }
+        }
+        for (label, mut times) in ["off", "on", "paired delta"].iter().zip(samples) {
+            println!("{name} {label} samples {times:.3?}");
+            times.sort_by(f64::total_cmp);
+            println!("{name} {label} median {:.3} ms", (times[5] + times[6]) / 2.);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires a GPU, compares bounded and full distance-field marches"]
+fn band_cost() {
+    let compare = paired_draws(&frame::shader_options(true, false));
+    let mut game = Game::default();
+    game.textured = false;
+    for pose in ["court", "gallery", "glass"] {
+        match pose {
+            "gallery" => {
+                game.key(KeyCode::KeyJ, true);
+            }
+            "glass" => game.look((-525., 0.)),
+            _ => {}
+        }
+        for limit in [2, 6] {
+            game.secondary_limit = limit;
+            compare(&game, &format!("{pose} {limit} secondary"));
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires a GPU, compares shadow shading with identical uniform preparation"]
+fn shadow_cost() {
+    let compare = paired_draws(&frame::shader_options(false, true));
+    for count in [96, 256] {
+        let mut game = Game::with_balls(count);
+        game.bounces = 6;
+        game.secondary_limit = 2;
+        for (pose, kick) in [("opening", false), ("after kick", true)] {
+            if kick {
+                game.kick();
+                for _ in 0..5 {
+                    game.advance(0.1);
+                }
+            }
+            compare(&game, &format!("{count} balls {pose}"));
+        }
+    }
 }
 
 #[test]

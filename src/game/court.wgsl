@@ -13,7 +13,7 @@ struct Cloud {
 }
 struct Statue {
     centre: vec4f, // position, box width
-    atlas: vec4f, // Z offset and scale within the shared volume
+    atlas: vec4f, // Z offset, Z scale, model index, unused
     material: vec4f, // yaw cosine and sine, IOR (0 jade, -1 painted), enclosing radius
 }
 const MASK_GROUPS = MAX_BALLS/128u;
@@ -29,7 +29,10 @@ struct Game {
     statues: array<Statue, STATUE_COUNT>,
     clouds: array<Cloud, CLOUD_COUNT>,
     support: array<vec4f, 5>,
+    bands: array<vec4f, 12>,
+    grids: array<vec4f, 2u*MASK_GROUPS>,
     bins: array<vec4u, 6u*AXIS_BINS*MASK_GROUPS>,
+    floor_bins: array<vec4u, (FLOOR_X+FLOOR_Z)*MASK_GROUPS>,
     shadows: array<vec4u, LIGHT_COUNT*12u*SHADOW_BINS*MASK_GROUPS>,
     viewport: vec4f, // pixel width, height, furthest ball Z, secondary mirror limit
 }

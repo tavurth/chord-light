@@ -67,7 +67,7 @@ pub fn cloud_release() {
 
 #[no_mangle]
 pub fn field_ptr() -> *mut u8 {
-    game::gallery::FIELD.with_borrow_mut(|v| v.as_mut_ptr())
+    game::gallery::upload_ptr()
 }
 #[no_mangle]
 pub fn field_size() -> usize {

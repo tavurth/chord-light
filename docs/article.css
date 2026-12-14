@@ -147,6 +147,7 @@ figure,.dataset {margin:2.2em 0;scroll-margin-top:72px}
 figure {display:grid;grid-template-columns:var(--column) 1fr;gap:16px var(--gutter);align-items:start}
 figure a {display:block;cursor:zoom-in}
 figure img {height:auto}
+.triple {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .pair {display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .strip img+img {display:none}
 .chart {max-width:520px;margin-inline:auto}
