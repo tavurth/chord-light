@@ -25,10 +25,11 @@ enum KeyCode {
     KeyJ,
     KeyB,
     KeyT,
+    KeyV,
 }
 use KeyCode::*;
 const KEYS: &[KeyCode] = &[
-    KeyW, KeyA, KeyS, KeyD, ArrowUp, ArrowLeft, ArrowDown, ArrowRight, ShiftLeft, Space, KeyM, KeyN, KeyR, KeyJ, KeyB, KeyT,
+    KeyW, KeyA, KeyS, KeyD, ArrowUp, ArrowLeft, ArrowDown, ArrowRight, ShiftLeft, Space, KeyM, KeyN, KeyR, KeyJ, KeyB, KeyT, KeyV,
 ];
 
 thread_local! {
@@ -58,6 +59,14 @@ pub fn tile_size() -> u32 {
 #[no_mangle]
 pub fn tile_levels() -> u32 {
     game::glaze::LEVELS
+}
+#[no_mangle]
+pub fn subject() -> usize {
+    GAME.with_borrow(|g| g.subject)
+}
+#[no_mangle]
+pub fn field_count() -> usize {
+    game::gallery::MODELS
 }
 #[no_mangle]
 pub fn textured() -> bool {

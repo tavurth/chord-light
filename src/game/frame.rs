@@ -13,7 +13,7 @@ const _: () = assert!(MAX % 128 == 0);
 
 const LIGHT_OFFSET: usize = 6 + 2 * MAX;
 const STATUE_OFFSET: usize = LIGHT_OFFSET + 2 * lights::COUNT;
-const MASKS: usize = STATUE_OFFSET + 2 * gallery::STATUES.len();
+const MASKS: usize = STATUE_OFFSET + 3 * gallery::STATUES.len();
 const VIEWPORT: usize = MASKS + segments::ROWS * (MAX / 128);
 pub(crate) type Uniforms = [[f32; 4]; VIEWPORT + 1];
 
@@ -49,14 +49,16 @@ impl Game {
             data[LIGHT_OFFSET + 2 * i] = p.extend(radius).to_array();
             data[LIGHT_OFFSET + 2 * i + 1] = rgb.extend(0.).to_array();
         }
-        for (i, s) in gallery::STATUES.iter().enumerate() {
-            data[STATUE_OFFSET + 2 * i] = s.centre.extend(s.size).to_array();
+        for (i, s) in self.statues().iter().enumerate() {
+            data[STATUE_OFFSET + 3 * i] = s.centre.extend(s.size).to_array();
             let material = match s.finish {
                 gallery::Finish::Glass(ior) => ior,
                 gallery::Finish::Painted if self.textured => -1.,
                 _ => 0.,
             };
-            data[STATUE_OFFSET + 2 * i + 1] = [s.yaw.cos(), s.yaw.sin(), material, gallery::RADIUS * s.size];
+            let scale = 1. / gallery::MODELS as f32;
+            data[STATUE_OFFSET + 3 * i + 1] = [s.model as f32 * scale, scale, 0., 0.];
+            data[STATUE_OFFSET + 3 * i + 2] = [s.yaw.cos(), s.yaw.sin(), material, gallery::RADIUS * s.size];
         }
         let bounds = self
             .balls

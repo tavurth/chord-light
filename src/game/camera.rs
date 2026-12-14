@@ -55,7 +55,7 @@ impl Player {
         self.horizontal() * self.pitch.cos() + Vec3::Y * self.pitch.sin()
     }
 
-    pub fn step(&mut self, dt: f32, bounds: Vec3) {
+    pub fn step(&mut self, dt: f32, bounds: Vec3, statues: &[super::gallery::Statue]) {
         let [up, left, down, right] = self.input.look.map(|v| u8::from(v) as f32);
         self.turn((right - left) * dt * 2., (down - up) * dt * 1.6);
         let [w, a, s, d] = self.input.movement.map(|v| u8::from(v) as f32);
@@ -69,7 +69,7 @@ impl Player {
         self.eye += super::arena::partition(self.eye, Self::RADIUS, old_z);
         if self.eye.z > super::gallery::DOOR {
             for y in [Self::RADIUS, 0.75, 1.18, self.eye.y] {
-                self.eye += super::gallery::contact(self.eye.with_y(y), Self::RADIUS, true);
+                self.eye += super::gallery::contact(self.eye.with_y(y), Self::RADIUS, true, statues);
             }
         }
     }

@@ -1,5 +1,8 @@
 # Publishing Chordlight
 
+This is the revised working edition. The [archived preprint](https://zenodo.org/records/25172852)
+and the v1.0.0 release retain the original experiments.
+
 The checked-in site is self-contained. Open [the page](../docs/index.html)
 locally to read it, or serve the contents of `docs/` from any static server. For
 GitHub Pages, select **Deploy from a branch**, branch **main**, folder
@@ -19,7 +22,7 @@ Edit `report.md` once for both outputs. Each top-level heading starts a
 PDF page and an HTML section. The builder expands a line of the form
 `[[name other-name | Shared caption.]]` to adjacent PNGs in
 `docs/figures/`. Supply their text alternatives in `build.py`. The
-`{{arena}}`, `{{transfer}}` and `{{bundles}}` blocks use CSVs in `docs/`.
+blocks listed in `TABLES` use the corresponding CSVs in `docs/`.
 The mirror plot and HTML comparison use the same timing table. The two
 views are saved renders at 768 square. Their displayed timings come from
 separate 1536-square draws of the same pose.
@@ -30,9 +33,8 @@ is in `docs/article.css`. The arena and cover use `docs/report.css`.
 ## Refresh the web game
 
 The checked-in Wasm module includes the arena simulation and shader text.
-Keep the separately licensed Stanford distance field and its notice in
-`docs/models/` with the deployment. The repository README explains how to
-regenerate it. After changing the game, shader or web adapter, run the following commands
+Keep all three distance fields and their notices in `docs/models/` with the deployment.
+The repository README explains how to regenerate them. After changing the game, shader or web adapter, run the following commands
 from the repository root. Rustup installs the target once.
 
 ```sh
@@ -67,6 +69,38 @@ the median of the 18 recorded values per setting. These are native draws.
 Browser performance depends on canvas size, device and presentation.
 Keep new results alongside the original data when comparing revisions.
 
+### Revision measurements
+
+Run each test separately in release mode. The following measurements
+used an Apple M4 Max. All GPU times include encoding, submission and waiting
+for Metal completion. They omit simulation, presentation and readback.
+
+- At `6be6aa5`, `shared_interior` alternates the independent and shared
+  CPU classifications for nine trials and checks every grid entry.
+- For the converter comparison, build the Rust example first and use the
+  same `bun_zipper.ply` in both commands below. We timed each whole child
+  process with `perf_counter`, warmed each once, then alternated order over
+  five pairs with dependencies cached. The Python times in ms were 1718.921,
+  1734.569, 1740.605, 1731.959 and 1730.482. The Rust times were 34.816,
+  32.915, 31.588, 33.562 and 32.223. This includes interpreter and launcher
+  overhead. Near-surface error uses the 69,308 old samples within one voxel
+  of zero, measured as absolute code difference divided by eight.
+- The [three-view samples](../docs/rabbits-samples.csv) come from two
+  `gallery_cost` runs at `6be6aa5`. Each cell pools 18 draws. The gallery
+  view uses J and the glass view turns the camera in place.
+- The [96-ball samples](../docs/segments-samples.csv) come from `mirror_cost`
+  at `00092a3` and `cdce50f`. These are separate nine-draw medians after
+  two warmups, with the same camera and secondary limit. The first version
+  already skips segments beyond the entire group. The second filters
+  individual objects too. In both CSVs rank is sorted within each setting.
+  The CPU run at `cdce50f` used `--segments target/chordlight 256 16`.
+
+```sh
+cargo build --locked --release --example bake_bunny
+uv run --no-project --with numpy --with scipy python tools/bunny.py target/chordlight/bun_zipper.ply
+target/release/examples/bake_bunny target/chordlight/bun_zipper.ply target/chordlight/rust.sdf
+```
+
 | Output | Reproduction test or command | Notes |
 | --- | --- | --- |
 | Cornell field and base strip | `render_comparisons` | Scalar and field runs, plus an isolated interpolation benchmark |
@@ -76,10 +110,13 @@ Keep new results alongside the original data when comparing revisions.
 | Transfers | `--transfer --shells` and `radiance_accuracy` | The accuracy test also expects the optional research mesh |
 | Preview timings | `gpu_preview` | Requires the optional research mesh described in the root README |
 | Arena, facets and torus | `viewer_frames` | Offscreen sRGB images, 768 square |
+| Surface texture | `texture_cost` | Two runs, 18 timed pairs per setting per run after three warmup pairs. The [raw samples](../docs/finish-samples.csv) preserve pair order. The names rabbit, roman and bust correspond to the Stanford Bunny, Marcus Aurelius and Selene. |
 | Mirror timing | `mirror_cost` | Fixed pose, nine samples after two warmups per setting |
 
 See the [implementation guide](../README.md) for full commands and
 error definitions. Run timed tests separately. The comparison jobs
 write into the ignored `target/chordlight/` directory. Select the intended
-figures explicitly when updating the publication. The optional scan and
-its renders are not part of the site.
+figures explicitly when updating the publication. The optional studio scan stays outside the site. The gallery renders
+credit the Stanford University Computer Graphics Laboratory. Keep
+[Stanford’s terms](../docs/models/LICENSE.txt) with its derived field.
+Credit Musée Saint-Raymond / IMA Solutions for the [CC0 scan of Marcus Aurelius](../docs/models/roman-LICENSE.txt).

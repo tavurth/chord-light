@@ -6,11 +6,11 @@ The missing work was on the far side of the glass. A single camera ray can split
 
 Chordlight asks which part of a light path we can compute once and which part we must follow again. We start with a room whose walls remember light, add mirrors that make direction matter, then follow a ray into a translucent solid where it can lose its direction entirely.
 
-The final experiment lets the reader kick a ball into a room of mirrors. The moving scene exposes the cost of losing reuse. At six bounces the empty room took 1.37 ms to draw. Adding 24 balls brought that to 2.93 ms on an Apple M4 Max. These are offscreen arena draws, separate from the static light experiments.
+In the arena a player can kick a ball into a room of mirrors. At six bounces the empty room took 1.37 ms to draw and 24 balls took 2.93 ms. This revision adds a gallery of statues and a way to reject moving objects in groups. With 96 balls, that change cut a native mirror draw from 10.00 to 5.17 ms on an Apple M4 Max.
 
 **Keywords** · light transport, ray bundles, participating media, radiance caching, real-time rendering
 
-[[lights mirrors | Two views of the live experiment. The court opens into a room with six mirrored surfaces. Both use analytic sphere intersections.]]
+[[lights mirrors | The court opens into a room with six mirrored surfaces. Both views use analytic sphere intersections.]]
 
 # Where the tree ends
 
@@ -152,7 +152,7 @@ The shader estimates coloured spill on nearby surfaces and checks the partition 
 
 ## Choosing a stopping point
 
-The camera follows up to 64 mirror bounces. Secondary rays from balls and the polished court floor follow at most two. Each mirror absorbs a fraction of the light. At the limit the shader estimates the remaining illumination from the sky. A ray hitting an ordinary surface can finish earlier. The limit controls the longest path, while the view determines how many pixels pay for it.
+The camera follows up to 64 mirror bounces. In version 1.0.0 secondary rays from balls and the polished court floor followed at most two. Each mirror absorbs a fraction of the light. At the limit the shader estimates the remaining illumination from the sky. A ray hitting an ordinary surface can finish earlier. The limit controls the longest path, while the view determines how many pixels pay for it.
 
 # The cost of another reflection
 
@@ -170,6 +170,86 @@ We held a 1536 × 1536 view fixed on an Apple M4 Max with Metal. We rotated the 
 
 A diffuse wall can forget the viewing direction. A mirror can rule out objects beyond a bundle’s reach. An isotropic collision can forget the incoming path. Each shortcut starts by asking what the next answer can afford to forget.
 
+# Where the bake gets faster
+
+After version 1.0.0 we revisited two questions about geometry. Where can the studio place a light probe? How far can a ray in the game travel before it reaches a surface? The first question comes up when the studio bakes lighting. The second lets us prepare one shape for the game before it ships.
+
+## One test for a stretch of empty cells
+
+Imagine a line through a doughnut. It enters the dough, crosses the hole, enters the dough again and emerges on the other side. If we know where the surface might be, how often do we need to ask whether we are inside?
+
+The studio already marks every grid cell that a triangle might touch. In the gaps between marks, a line joining adjacent cell centres cannot cross the shell. We test the first centre in each gap along $x$ and copy the result until the next mark or the end of the row. We start afresh after every mark. A grazing contact can split a gap without changing sides, so simply flipping the answer at each mark would fail.
+
+At each tested centre we trace in one fixed direction and compare the nearest entering and exiting faces. On a closed, outward-facing mesh an exit comes first if we are inside. For $F$ unmarked cells in $R$ runs the number of nearest-face queries falls from $2F$ to $2R$. We still visit every cell.
+
+On the procedural shells, including the torus, both methods agreed on all 262,144 entries of the $64^3$ grid. We alternated their order over nine trials on an Apple M4 Max. Median CPU classification time fell from **4.606 ms to 0.419 ms**, about elevenfold. That saves 4.19 ms during setup. The subsequent scattering walks and the number of samples per probe stay the same.
+
+## From a scan to a distance field
+
+The arena uses a different representation. The Stanford Bunny file lists 35,947 vertices. Its 69,451 triangles reference 34,834 of them. We close five boundary loops with fans of triangles, bringing the total to 69,674. This is a different input from the repaired mesh in the moving camera experiment.
+
+The old converter sampled 21 points per triangle and used a spatial index to find nearby tangent planes. The new converter tracks surface crossings along each row to determine the sign. Within 2.5 voxels of the surface it measures distance directly to triangles. Farther out, three passes propagate squared distances along the grid axes. We smooth the result and store one byte per voxel.
+
+With dependencies cached and the Rust binary built, median time from process launch to exit fell from **1.73 s to 32.9 ms** over five runs each. This includes loading the scan and writing the field. The two fields disagree on the sign of 930 of 2,097,152 samples. Within one voxel of the old surface the mean absolute change was 0.016 voxel and the largest was 0.75. A small shift can move a highlight or bend a refracted ray.
+
+# Seven rabbits, one shape
+
+How many rabbits do you see? In this experiment four jade statues and three glass ones share a single $128^3$ distance field, just 2 MiB. Each reflected view sends rays back through the same scene. The mirrors add work without adding a single vertex.
+
+[[jade-gallery glass-rabbit | Two views of the gallery at 768 × 768. The floor repeats the jade statue. The glass bends the luminous frames behind it. Stanford Bunny courtesy of the Stanford University Computer Graphics Laboratory.]]
+
+## Which rays can reach a statue?
+
+Each frame we find the largest $z$ coordinate reached by any ball, including its radius. A segment entirely beyond that plane skips every ball. We clip the ray at the nearest wall or ball and test it against seven spheres enclosing the statues. Only statues whose spheres overlap the segment need distance samples. Neighbouring pixels can march towards different statues together.
+
+Holding the field fixed, three saved views matched byte for byte before and after this change.
+
+## What do extra reflections cost?
+
+Press **J** or tap **Rabbits**. Use **B** or **Secondary** to allow two, four or six mirror bounces after a reflection or transmission at an object or the court floor. The camera limit caps this choice. The next solid receives simplified shading. Inside a glass rabbit the shader separately follows up to three segments, allowing two internal reflections before the last exit attempt.
+
+{{rabbits}}
+
+With 96 balls and six camera bounces, we rotated through three views at 1536 × 1536 on an M4 Max with Metal. Each median covers 18 draws over two runs, after two warmups per setting and view in each run. We timed CPU encoding through GPU completion, excluding simulation, display and readback.
+
+Raising the secondary limit from two to six cost 0.14 ms on the court and 6.75 ms facing jade.
+
+# Six lookups for a segment
+
+A ball rolls through the doorway. The next frame has to put it in the right place in every mirror. Can we rule it out for a whole family of rays without saving a single reflection?
+
+## Store the endpoints
+
+Take one axis. A ball covers an interval $[l,h]$ and the ray segment projects to $[a,b]$, with the smaller coordinate first. They can meet only if $l \le b$ and $h \ge a$. That gives us two questions we can answer for all the balls at once.
+
+Divide the axis into 16 bins. In the first table, mark each object's bit in the bin of its lower endpoint. Sweep from left to right, carrying forward every bit seen so far. Do the same for upper endpoints in reverse. Read the first table at $b$ and the second at $a$. Intersect those masks and repeat for the other two axes.
+
+We store six rows of 16 masks, each 256 bits wide in the arena. That is **3,072 bytes** for 256 slots. The CPU rebuilds the rows from the current bounds for each draw. The shader reads six masks per block of 128 objects and tests surviving IDs in their original order.
+
+An endpoint can share a bin with a near miss. A diagonal can pass beside an object while overlapping it on all three axes. Both cases cost an extra intersection test. We pad the bounds outwards, retain touching intervals and clamp coordinates beyond the grid to the end bins. The final shape test decides the hit.
+
+## The same rule on two renderers
+
+{{segments}}
+
+The camera faces the mirrors at 1536 × 1536 with two secondary bounces. We ran the same native Metal test on the M4 Max before and after adding the masks, with two warmups and nine timed draws per setting at each revision. At six camera bounces the median fell from 9.995 to 5.167 ms. All 13 saved arena views matched byte for byte. Those checks cover selected poses, and the two timing runs took place separately.
+
+The CPU gallery gives the same builder the bounds of spheres and tilted panels. For a panel we take the absolute rotation matrix times its local half extents. Reflected segments end at the next wall. At 256 × 256 and 16 samples per pixel, one render took 59.50 ms with a full scan and 19.79 ms with masks. Both use the same paths. The indexed render also uses the existing camera tile masks, so the difference includes both shortcuts. All three gallery regression poses matched the full scan exactly.
+
+# A pattern on the surface
+
+Follow one blue flower from the rabbit’s cheek into the mirror. It should stay put as you walk. How much does it cost to keep it there?
+
+We generate a 256 × 256 tile once. Its nine levels of detail occupy 87,381 bytes. At each painted hit the shader projects the tile along three axes in the statue’s own coordinates. It weights each sample by the eighth power of the corresponding normal component. Longer paths see a coarser level, which keeps the pattern legible in reflections.
+
+[[painted roman | The Stanford Bunny with cobalt decoration and Marcus Aurelius in jade. Scans courtesy of the Stanford University Computer Graphics Laboratory and Musée Saint-Raymond / IMA Solutions (CC0 for the Roman scan).]]
+
+Press **J** to visit the gallery. **V** cycles through the rabbit, [Marcus Aurelius](https://commons.wikimedia.org/wiki/File:MSR-Marc_Aur%C3%A8le-Ra61b.stl) and Selene, a procedural bust. **T** changes the finish. The Roman scan has 489,920 triangles. Each shape occupies 2 MiB in the game. Neither the mirrors nor the new finish require another copy.
+
+{{finish}}
+
+We held the camera fixed at 1536 × 1536 with 96 balls and six camera bounces on the M4 Max. We alternated which finish went first, discarded three warmup pairs per setting and pooled 18 pairs from each of two runs. Each column gives the median of 36 complete offscreen draws. Painting Marcus changed the median by $-0.062$ ms at two secondary bounces and +0.102 ms at six. With differences this small, run-to-run variation matters.
+
 # Reproducing the experiments
 
 The standalone package is **chordlight**. Its built-in scenes require no model downloads. Run these commands from the repository root with Rust and Cargo installed. A comparison strip needs a system TrueType font. Set `CORNELL_FONT` to a font path if automatic discovery fails.
@@ -183,7 +263,7 @@ cargo run --release -- --transfer --shells target/chordlight 768 256
 cargo run --release --features gpu -- --spin --shells --uncapped
 ~~~
 
-For the fixed-pose timing, run the following test on its own. To save the offscreen views, substitute `viewer_frames` for `mirror_cost`.
+Use version 1.0.0 for the original mirror table. At `6be6aa5` use `shared_interior` for classification and `gallery_cost` for the rabbits. Compare `mirror_cost` at `00092a3` and `cdce50f` for the masks. Use `texture_cost` and `viewer_frames` in this revision for finishes and images. Run separately.
 
 ~~~sh
 cargo test --release --features gpu mirror_cost -- --ignored --nocapture
@@ -201,6 +281,6 @@ In the arena, **Tab** pauses play. Drag the sliders or use Up and Down to select
 
 ## Source and scope
 
-The source tree separates scene descriptions, shared sampling, reference paths, CPU methods, GPU passes, benchmarks, the window and the game. The repository README maps experiments to files and gives the optional closed PLY workflow. The Stanford Bunny is credited to the Stanford University Computer Graphics Laboratory. The scan and its renders are excluded from this distribution.
+The source tree separates scene descriptions, shared sampling, reference paths, CPU methods, GPU passes, benchmarks, the window and the game. The repository README maps experiments to files and gives the optional closed PLY workflow. The gallery ships a derived field and images of the Stanford Bunny from the Stanford University Computer Graphics Laboratory under [separate terms](https://graphics.stanford.edu/data/3Dscanrep/). The source scan is omitted.
 
 The experiments began in Cascade (checkpoint `7d4a29d4`). The empty-room controls and repeat runs were added after extraction into Chordlight. CPU comparisons come from separate runs of the individual experiments. Compare columns within a run. Each uses finite sampling and bounded paths. The static field, turntable and arena answer distinct questions and have different error sources.

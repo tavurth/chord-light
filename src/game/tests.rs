@@ -123,7 +123,7 @@ fn mirror_room_door_passes_players_and_balls_but_the_wall_stops_both() {
         for _ in 0..30 {
             let z = b.p.z;
             b.integrate(STEP);
-            b.contain(BOUNDS, STEP, z);
+            b.contain(BOUNDS, STEP, z, &gallery::STATUES);
         }
         assert_eq!(b.p.z > BOUNDS.z, pass);
         assert_eq!(b.v.z > 0., pass);
@@ -134,13 +134,15 @@ fn mirror_room_door_passes_players_and_balls_but_the_wall_stops_both() {
 fn statue_bound_includes_the_trilinear_surface() {
     gallery::FIELD.with_borrow(|bytes| {
         let n = gallery::SIZE;
-        for (i, &d) in bytes.iter().enumerate() {
-            // The 0.00065 hit threshold is below R8 code 129. At least one
-            // corner of an interpolated hit must be <= 128.
-            if d <= 128 {
-                let v = Vec3::new((i % n) as f32, (i / n % n) as f32, (i / n / n) as f32);
-                let r = (v - Vec3::splat((n - 1) as f32 * 0.5)).length();
-                assert!(r + 3f32.sqrt() < gallery::RADIUS * n as f32);
+        for field in bytes.chunks_exact(gallery::BYTES) {
+            for (i, &d) in field.iter().enumerate() {
+                // The 0.00065 hit threshold is below R8 code 129. At least one
+                // corner of an interpolated hit must be <= 128.
+                if d <= 128 {
+                    let v = Vec3::new((i % n) as f32, (i / n % n) as f32, (i / n / n) as f32);
+                    let r = (v - Vec3::splat((n - 1) as f32 * 0.5)).length();
+                    assert!(r + 3f32.sqrt() < gallery::RADIUS * n as f32);
+                }
             }
         }
     });
@@ -161,7 +163,7 @@ fn gallery_door_and_statues_block_players_and_balls() {
         for _ in 0..24 {
             let old = ball.p.z;
             ball.integrate(STEP);
-            ball.contain(BOUNDS, STEP, old);
+            ball.contain(BOUNDS, STEP, old, &gallery::STATUES);
         }
         assert_eq!(ball.p.z > gallery::DOOR, passes);
     }
@@ -170,7 +172,7 @@ fn gallery_door_and_statues_block_players_and_balls() {
     for _ in 0..60 {
         let old = ball.p.z;
         ball.integrate(STEP);
-        ball.contain(BOUNDS, STEP, old);
+        ball.contain(BOUNDS, STEP, old, &gallery::STATUES);
     }
     assert!(ball.v.z < 0., "ball should rebound off the centre statue");
     for _ in 0..210 {
@@ -181,6 +183,33 @@ fn gallery_door_and_statues_block_players_and_balls() {
     assert_eq!(game.player.eye, Player::default().eye);
     game.key(KeyCode::KeyJ, true);
     assert!(game.player.eye.z > gallery::DOOR);
+}
+
+#[test]
+fn changing_the_centrepiece_changes_its_collision_surface() {
+    let mut game = Game::default();
+    let mut profiles = Vec::new();
+    for model in 0..gallery::MODELS {
+        let statues = game.statues();
+        let centre = statues[3];
+        assert_eq!(centre.model, model);
+        // Probe the first contact from the entrance at several heights.
+        let profile: Vec<_> = (1..10)
+            .map(|row| {
+                (0..100).find(|&step| {
+                    let p =
+                        centre.centre + Vec3::new(0., row as f32 * 0.1 - 0.5, step as f32 * 0.01 - 0.5) * centre.size;
+                    gallery::contact(p, 0.12, false, statues) != Vec3::ZERO
+                })
+            })
+            .collect();
+        assert!(profile.iter().any(Option::is_some));
+        assert!(!profiles.contains(&profile));
+        profiles.push(profile);
+        game.key(KeyCode::KeyV, true);
+        game.key(KeyCode::KeyV, false);
+    }
+    assert_eq!(game.statues()[3].model, 0);
 }
 
 #[test]
@@ -236,25 +265,28 @@ fn texture_cost() {
     let (court, target) = offscreen(device, queue, size);
     let mut game = Game::default();
     game.key(KeyCode::KeyJ, true);
-    for limit in [2, 6] {
-        game.secondary_limit = limit;
-        let mut samples = [[0.; 18]; 2];
-        for round in 0..21 {
-            for j in 0..2 {
-                let i = (round + j) % 2;
-                game.textured = i == 1;
-                let start = std::time::Instant::now();
-                court.draw(device, queue, &target, size, &game);
-                device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-                if round >= 3 {
-                    samples[i][round - 3] = start.elapsed().as_secs_f64() * 1e3;
+    for (index, subject) in ["rabbit", "roman", "bust"].into_iter().enumerate() {
+        game.subject = index;
+        for limit in [2, 6] {
+            game.secondary_limit = limit;
+            let mut samples = [[0.; 18]; 2];
+            for round in 0..21 {
+                for j in 0..2 {
+                    let i = (round + j) % 2;
+                    game.textured = i == 1;
+                    let start = std::time::Instant::now();
+                    court.draw(device, queue, &target, size, &game);
+                    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+                    if round >= 3 {
+                        samples[i][round - 3] = start.elapsed().as_secs_f64() * 1e3;
+                    }
                 }
             }
-        }
-        for (label, mut times) in ["jade", "painted"].iter().zip(samples) {
-            println!("{limit} secondary {label} samples {times:.3?}");
-            times.sort_by(f64::total_cmp);
-            println!("{label} median {:.3} ms", (times[8] + times[9]) / 2.);
+            for (label, mut times) in ["jade", "painted"].iter().zip(samples) {
+                println!("{subject} {limit} secondary {label} samples {times:.3?}");
+                times.sort_by(f64::total_cmp);
+                println!("{label} median {:.3} ms", (times[8] + times[9]) / 2.);
+            }
         }
     }
 }

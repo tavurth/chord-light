@@ -49,6 +49,8 @@ Chordlight</a>
 <input id="depth" type="range" min="1" step="1">
 <button id="secondary" title="Mirror bounces after reflection or refraction (B). Limited by the main slider.">Secondary 2</button></div>
 <button id="gallery" title="Jump between the court and jade gallery (J)">Rabbits</button>
+<button id="subject" title="Cycle the gallery centrepiece through Bunny, Marcus and Selene (V)">Bunny</button>
+<button id="texture" title="Toggle the central statue’s painted pattern (T)">Texture on</button>
 <button id="settings">Settings</button>
 <button id="expand">Fullscreen</button><button id="close-game">Exit</button></div>
 <canvas id="court" tabindex="0" width="768" height="768" aria-label="Kick all three gold balls into the amber goal" aria-describedby="help"></canvas>
@@ -60,7 +62,7 @@ Chordlight</a>
 <button data-key="KeyD" aria-label="Move right">→</button>
 <button data-key="Space">Kick</button><button data-key="KeyM">Mirrors</button>
 </div>
-<p class="note" id="help">WASD to move · Mouse or drag to aim · Click or Space to kick · J for rabbits · Esc to release or exit</p>
+<p class="note" id="help">WASD to move · Mouse or drag to aim · Click or Space to kick · J for rabbits · V to swap · T for texture · Esc to release or exit</p>
 </div>
 </div>
 </header>
@@ -85,6 +87,10 @@ Contents <span id="current-section"></span>
 <a href="#what-survives-a-moving-camera">Moving camera</a>
 <a href="#a-room-that-changes-every-frame">Mirror room</a>
 <a href="#the-cost-of-another-reflection">Measurements</a>
+<a href="#where-the-bake-gets-faster">Bake time</a>
+<a href="#seven-rabbits-one-shape">Jade gallery</a>
+<a href="#six-lookups-for-a-segment">Segment masks</a>
+<a href="#a-pattern-on-the-surface">Texture cost</a>
 <a href="#reproducing-the-experiments">Reproduction</a>
 </div>
 </nav>
@@ -94,17 +100,17 @@ Contents <span id="current-section"></span>
 <strong>William Harold Whitty</strong>
 <span>Independent researcher</span>
 <time datetime="2026-12-14">14 December 2026</time>
-<span>Preprint, version 1.0.0</span>
-<a href="https://zenodo.org/records/25172852">10.5281/zenodo.25172852</a>
+<span>Revised edition</span>
+<a href="https://zenodo.org/records/25172852">Archived preprint v1.0.0 ↗</a>
 </div>
 <section id="abstract" class="level2">
 <h2>Abstract</h2>
 <p>At first the numbers looked like a mistake. In a scene of nine glass spheres we gave the renderer 151 million camera samples. It could settle the first hit for nearly 99% of them in groups. The image matched the accelerated control pixel for pixel. How much time did that save? Less than five percent.</p>
 <p>The missing work was on the far side of the glass. A single camera ray can split into a reflection and a transmission. Those paths can split again. By the time the image was complete, the renderer had processed 925 million secondary segments.</p>
 <p>Chordlight asks which part of a light path we can compute once and which part we must follow again. We start with a room whose walls remember light, add mirrors that make direction matter, then follow a ray into a translucent solid where it can lose its direction entirely.</p>
-<p>The final experiment lets the reader kick a ball into a room of mirrors. The moving scene exposes the cost of losing reuse. At six bounces the empty room took 1.37 ms to draw. Adding 24 balls brought that to 2.93 ms on an Apple M4 Max. These are offscreen arena draws, separate from the static light experiments.</p>
+<p>In the arena a player can kick a ball into a room of mirrors. At six bounces the empty room took 1.37 ms to draw and 24 balls took 2.93 ms. This revision adds a gallery of statues and a way to reject moving objects in groups. With 96 balls, that change cut a native mirror draw from 10.00 to 5.17 ms on an Apple M4 Max.</p>
 <p class="keywords"><strong>Keywords</strong> light transport, ray bundles, participating media, radiance caching, real-time rendering</p>
-<figure><div class="pair"><a href="figures/lights.png"><img src="figures/lights.png" width="768" height="768" alt="Jade and clear balls lit by orange and violet moving lights" loading="lazy"></a><a href="figures/mirrors.png"><img src="figures/mirrors.png" width="768" height="768" alt="Six reflections in the mirror room" loading="lazy"></a></div><figcaption><b>Fig. 01</b> Two views of the live experiment. The court opens into a room with six mirrored surfaces. Both use analytic sphere intersections.</figcaption></figure>
+<figure><div class="pair"><a href="figures/lights.png"><img src="figures/lights.png" width="768" height="768" alt="Jade and clear balls lit by orange and violet moving lights" loading="lazy"></a><a href="figures/mirrors.png"><img src="figures/mirrors.png" width="768" height="768" alt="Six reflections in the mirror room" loading="lazy"></a></div><figcaption><b>Fig. 01</b> The court opens into a room with six mirrored surfaces. Both views use analytic sphere intersections.</figcaption></figure>
 </section>
 <section id="where-the-tree-ends" class="level2">
 <h2>Where the tree ends</h2>
@@ -256,7 +262,7 @@ Contents <span id="current-section"></span>
 </section>
 <section id="choosing-a-stopping-point" class="level3">
 <h3>Choosing a stopping point</h3>
-<p>The camera follows up to 64 mirror bounces. Secondary rays from balls and the polished court floor follow at most two. Each mirror absorbs a fraction of the light. At the limit the shader estimates the remaining illumination from the sky. A ray hitting an ordinary surface can finish earlier. The limit controls the longest path, while the view determines how many pixels pay for it.</p>
+<p>The camera follows up to 64 mirror bounces. In version 1.0.0 secondary rays from balls and the polished court floor followed at most two. Each mirror absorbs a fraction of the light. At the limit the shader estimates the remaining illumination from the sky. A ray hitting an ordinary surface can finish earlier. The limit controls the longest path, while the view determines how many pixels pay for it.</p>
 </section>
 </section>
 <section id="the-cost-of-another-reflection" class="level2">
@@ -271,6 +277,66 @@ Contents <span id="current-section"></span>
 <p>A diffuse wall can forget the viewing direction. A mirror can rule out objects beyond a bundle’s reach. An isotropic collision can forget the incoming path. Each shortcut starts by asking what the next answer can afford to forget.</p>
 </section>
 </section>
+<section id="where-the-bake-gets-faster" class="level2">
+<h2>Where the bake gets faster</h2>
+<p>After version 1.0.0 we revisited two questions about geometry. Where can the studio place a light probe? How far can a ray in the game travel before it reaches a surface? The first question comes up when the studio bakes lighting. The second lets us prepare one shape for the game before it ships.</p>
+<section id="one-test-for-a-stretch-of-empty-cells" class="level3">
+<h3>One test for a stretch of empty cells</h3>
+<p>Imagine a line through a doughnut. It enters the dough, crosses the hole, enters the dough again and emerges on the other side. If we know where the surface might be, how often do we need to ask whether we are inside?</p>
+<p>The studio already marks every grid cell that a triangle might touch. In the gaps between marks, a line joining adjacent cell centres cannot cross the shell. We test the first centre in each gap along <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math></span> and copy the result until the next mark or the end of the row. We start afresh after every mark. A grazing contact can split a gap without changing sides, so simply flipping the answer at each mark would fail.</p>
+<p>At each tested centre we trace in one fixed direction and compare the nearest entering and exiting faces. On a closed, outward-facing mesh an exit comes first if we are inside. For <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>F</mi><annotation encoding="application/x-tex">F</annotation></semantics></math></span> unmarked cells in <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math></span> runs the number of nearest-face queries falls from <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>F</mi></mrow><annotation encoding="application/x-tex">2F</annotation></semantics></math></span> to <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>R</mi></mrow><annotation encoding="application/x-tex">2R</annotation></semantics></math>.</span> We still visit every cell.</p>
+<p>On the procedural shells, including the torus, both methods agreed on all 262,144 entries of the <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>64</mn><mn>3</mn></msup><annotation encoding="application/x-tex">64^3</annotation></semantics></math></span> grid. We alternated their order over nine trials on an Apple M4 Max. Median CPU classification time fell from <strong>4.606 ms to 0.419 ms</strong>, about elevenfold. That saves 4.19 ms during setup. The subsequent scattering walks and the number of samples per probe stay the same.</p>
+</section>
+<section id="from-a-scan-to-a-distance-field" class="level3">
+<h3>From a scan to a distance field</h3>
+<p>The arena uses a different representation. The Stanford Bunny file lists 35,947 vertices. Its 69,451 triangles reference 34,834 of them. We close five boundary loops with fans of triangles, bringing the total to 69,674. This is a different input from the repaired mesh in the moving camera experiment.</p>
+<p>The old converter sampled 21 points per triangle and used a spatial index to find nearby tangent planes. The new converter tracks surface crossings along each row to determine the sign. Within 2.5 voxels of the surface it measures distance directly to triangles. Farther out, three passes propagate squared distances along the grid axes. We smooth the result and store one byte per voxel.</p>
+<p>With dependencies cached and the Rust binary built, median time from process launch to exit fell from <strong>1.73 s to 32.9 ms</strong> over five runs each. This includes loading the scan and writing the field. The two fields disagree on the sign of 930 of 2,097,152 samples. Within one voxel of the old surface the mean absolute change was 0.016 voxel and the largest was 0.75. A small shift can move a highlight or bend a refracted ray.</p>
+</section>
+</section>
+<section id="seven-rabbits-one-shape" class="level2">
+<h2>Seven rabbits, one shape</h2>
+<p>How many rabbits do you see? In this experiment four jade statues and three glass ones share a single <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>128</mn><mn>3</mn></msup><annotation encoding="application/x-tex">128^3</annotation></semantics></math></span> distance field, just 2 MiB. Each reflected view sends rays back through the same scene. The mirrors add work without adding a single vertex.</p>
+<figure><div class="pair"><a href="figures/jade-gallery.png"><img src="figures/jade-gallery.png" width="768" height="768" alt="A jade rabbit reflected in the gallery floor, walls and ceiling" loading="lazy"></a><a href="figures/glass-rabbit.png"><img src="figures/glass-rabbit.png" width="768" height="768" alt="A glass rabbit refracting the bright outlines of the mirror room" loading="lazy"></a></div><figcaption><b>Fig. 10</b> Two views of the gallery at 768 × 768. The floor repeats the jade statue. The glass bends the luminous frames behind it. Stanford Bunny courtesy of the Stanford University Computer Graphics Laboratory.</figcaption></figure>
+<section id="which-rays-can-reach-a-statue" class="level3">
+<h3>Which rays can reach a statue?</h3>
+<p>Each frame we find the largest <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math></span> coordinate reached by any ball, including its radius. A segment entirely beyond that plane skips every ball. We clip the ray at the nearest wall or ball and test it against seven spheres enclosing the statues. Only statues whose spheres overlap the segment need distance samples. Neighbouring pixels can march towards different statues together.</p>
+<p>Holding the field fixed, three saved views matched byte for byte before and after this change.</p>
+</section>
+<section id="what-do-extra-reflections-cost" class="level3">
+<h3>What do extra reflections cost?</h3>
+<p>Press <strong>J</strong> or tap <strong>Rabbits</strong>. Use <strong>B</strong> or <strong>Secondary</strong> to allow two, four or six mirror bounces after a reflection or transmission at an object or the court floor. The camera limit caps this choice. The next solid receives simplified shading. Inside a glass rabbit the shader separately follows up to three segments, allowing two internal reflections before the last exit attempt.</p>
+<div class="dataset"><div class="table-label">Table 04</div><div class="table-title" id="rabbits-title">Median offscreen draw time by view and secondary mirror limit</div><div class="scroll"><table id="rabbits" aria-labelledby="rabbits-title"><thead><tr><th>Secondary limit</th><th>Court (ms)</th><th>Gallery (ms)</th><th>Glass (ms)</th></tr></thead><tbody><tr><td>2</td><td>4.594</td><td>10.197</td><td>11.266</td></tr><tr><td>4</td><td>4.720</td><td>14.392</td><td>15.183</td></tr><tr><td>6</td><td>4.733</td><td>16.950</td><td>18.628</td></tr></tbody></table></div><div class="downloads"><a href="rabbits.csv" download>Download CSV ↓</a><a href="rabbits-samples.csv" download>Raw samples ↓</a></div></div>
+<p>With 96 balls and six camera bounces, we rotated through three views at 1536 × 1536 on an M4 Max with Metal. Each median covers 18 draws over two runs, after two warmups per setting and view in each run. We timed CPU encoding through GPU completion, excluding simulation, display and readback.</p>
+<p>Raising the secondary limit from two to six cost 0.14 ms on the court and 6.75 ms facing jade.</p>
+</section>
+</section>
+<section id="six-lookups-for-a-segment" class="level2">
+<h2>Six lookups for a segment</h2>
+<p>A ball rolls through the doorway. The next frame has to put it in the right place in every mirror. Can we rule it out for a whole family of rays without saving a single reflection?</p>
+<section id="store-the-endpoints" class="level3">
+<h3>Store the endpoints</h3>
+<p>Take one axis. A ball covers an interval <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>l</mi><mo>,</mo><mi>h</mi><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[l,h]</annotation></semantics></math></span> and the ray segment projects to <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">[</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo stretchy="false" form="postfix">]</mo></mrow><annotation encoding="application/x-tex">[a,b]</annotation></semantics></math>,</span> with the smaller coordinate first. They can meet only if <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>l</mi><mo>≤</mo><mi>b</mi></mrow><annotation encoding="application/x-tex">l \le b</annotation></semantics></math></span> and <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mo>≥</mo><mi>a</mi></mrow><annotation encoding="application/x-tex">h \ge a</annotation></semantics></math>.</span> That gives us two questions we can answer for all the balls at once.</p>
+<p>Divide the axis into 16 bins. In the first table, mark each object’s bit in the bin of its lower endpoint. Sweep from left to right, carrying forward every bit seen so far. Do the same for upper endpoints in reverse. Read the first table at <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>b</mi><annotation encoding="application/x-tex">b</annotation></semantics></math></span> and the second at <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>a</mi><annotation encoding="application/x-tex">a</annotation></semantics></math>.</span> Intersect those masks and repeat for the other two axes.</p>
+<p>We store six rows of 16 masks, each 256 bits wide in the arena. That is <strong>3,072 bytes</strong> for 256 slots. The CPU rebuilds the rows from the current bounds for each draw. The shader reads six masks per block of 128 objects and tests surviving IDs in their original order.</p>
+<p>An endpoint can share a bin with a near miss. A diagonal can pass beside an object while overlapping it on all three axes. Both cases cost an extra intersection test. We pad the bounds outwards, retain touching intervals and clamp coordinates beyond the grid to the end bins. The final shape test decides the hit.</p>
+</section>
+<section id="the-same-rule-on-two-renderers" class="level3">
+<h3>The same rule on two renderers</h3>
+<div class="dataset"><div class="table-label">Table 05</div><div class="table-title" id="segments-title">Mirror room with 96 balls, median offscreen draw time</div><div class="scroll"><table id="segments" aria-labelledby="segments-title"><thead><tr><th>Camera limit</th><th>Full scan (ms)</th><th>Masks (ms)</th></tr></thead><tbody><tr><td>1</td><td>4.029</td><td>1.984</td></tr><tr><td>6</td><td>9.995</td><td>5.167</td></tr><tr><td>12</td><td>15.578</td><td>7.996</td></tr><tr><td>24</td><td>21.433</td><td>11.868</td></tr><tr><td>64</td><td>25.098</td><td>12.952</td></tr></tbody></table></div><div class="downloads"><a href="segments.csv" download>Download CSV ↓</a><a href="segments-samples.csv" download>Raw samples ↓</a></div></div>
+<p>The camera faces the mirrors at 1536 × 1536 with two secondary bounces. We ran the same native Metal test on the M4 Max before and after adding the masks, with two warmups and nine timed draws per setting at each revision. At six camera bounces the median fell from 9.995 to 5.167 ms. All 13 saved arena views matched byte for byte. Those checks cover selected poses, and the two timing runs took place separately.</p>
+<p>The CPU gallery gives the same builder the bounds of spheres and tilted panels. For a panel we take the absolute rotation matrix times its local half extents. Reflected segments end at the next wall. At 256 × 256 and 16 samples per pixel, one render took 59.50 ms with a full scan and 19.79 ms with masks. Both use the same paths. The indexed render also uses the existing camera tile masks, so the difference includes both shortcuts. All three gallery regression poses matched the full scan exactly.</p>
+</section>
+</section>
+<section id="a-pattern-on-the-surface" class="level2">
+<h2>A pattern on the surface</h2>
+<p>Follow one blue flower from the rabbit’s cheek into the mirror. It should stay put as you walk. How much does it cost to keep it there?</p>
+<p>We generate a 256 × 256 tile once. Its nine levels of detail occupy 87,381 bytes. At each painted hit the shader projects the tile along three axes in the statue’s own coordinates. It weights each sample by the eighth power of the corresponding normal component. Longer paths see a coarser level, which keeps the pattern legible in reflections.</p>
+<figure><div class="pair"><a href="figures/painted.png"><img src="figures/painted.png" width="768" height="768" alt="Cobalt rosettes across the surface of the Stanford Bunny" loading="lazy"></a><a href="figures/roman.png"><img src="figures/roman.png" width="768" height="768" alt="A jade rendering of the Roman portrait of Marcus Aurelius" loading="lazy"></a></div><figcaption><b>Fig. 11</b> The Stanford Bunny with cobalt decoration and Marcus Aurelius in jade. Scans courtesy of the Stanford University Computer Graphics Laboratory and Musée Saint-Raymond / IMA Solutions (CC0 for the Roman scan).</figcaption></figure>
+<p>Press <strong>J</strong> to visit the gallery. <strong>V</strong> cycles through the rabbit, <a href="https://commons.wikimedia.org/wiki/File:MSR-Marc_Aur%C3%A8le-Ra61b.stl">Marcus Aurelius</a> and Selene, a procedural bust. <strong>T</strong> changes the finish. The Roman scan has 489,920 triangles. Each shape occupies 2 MiB in the game. Neither the mirrors nor the new finish require another copy.</p>
+<div class="dataset"><div class="table-label">Table 06</div><div class="table-title" id="finish-title">Median offscreen draw time with plain jade and cobalt decoration</div><div class="scroll"><table id="finish" aria-labelledby="finish-title"><thead><tr><th>Shape</th><th>Secondary limit</th><th>Jade (ms)</th><th>Painted (ms)</th></tr></thead><tbody><tr><td>Rabbit</td><td>2</td><td>10.575</td><td>10.547</td></tr><tr><td>Rabbit</td><td>6</td><td>17.059</td><td>17.489</td></tr><tr><td>Marcus</td><td>2</td><td>11.837</td><td>11.775</td></tr><tr><td>Marcus</td><td>6</td><td>18.405</td><td>18.507</td></tr><tr><td>Selene</td><td>2</td><td>11.206</td><td>11.124</td></tr><tr><td>Selene</td><td>6</td><td>18.415</td><td>18.473</td></tr></tbody></table></div><div class="downloads"><a href="finish.csv" download>Download CSV ↓</a><a href="finish-samples.csv" download>Raw samples ↓</a></div></div>
+<p>We held the camera fixed at 1536 × 1536 with 96 balls and six camera bounces on the M4 Max. We alternated which finish went first, discarded three warmup pairs per setting and pooled 18 pairs from each of two runs. Each column gives the median of 36 complete offscreen draws. Painting Marcus changed the median by <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>0.062</mn></mrow><annotation encoding="application/x-tex">-0.062</annotation></semantics></math></span> ms at two secondary bounces and +0.102 ms at six. With differences this small, run-to-run variation matters.</p>
+</section>
 <section id="reproducing-the-experiments" class="level2">
 <h2>Reproducing the experiments</h2>
 <p>The standalone package is <strong>chordlight</strong>. Its built-in scenes require no model downloads. Run these commands from the repository root with Rust and Cargo installed. A comparison strip needs a system TrueType font. Set <code>CORNELL_FONT</code> to a font path if automatic discovery fails.</p>
@@ -280,7 +346,7 @@ cargo run --release -- --compare target/chordlight 768 256
 cargo run --release -- --bundles target/chordlight 768 256
 cargo run --release -- --transfer --shells target/chordlight 768 256
 cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
-<p>For the fixed-pose timing, run the following test on its own. To save the offscreen views, substitute <code>viewer_frames</code> for <code>mirror_cost</code>.</p>
+<p>Use version 1.0.0 for the original mirror table. At <code>6be6aa5</code> use <code>shared_interior</code> for classification and <code>gallery_cost</code> for the rabbits. Compare <code>mirror_cost</code> at <code>00092a3</code> and <code>cdce50f</code> for the masks. Use <code>texture_cost</code> and <code>viewer_frames</code> in this revision for finishes and images. Run separately.</p>
 <pre class="sh"><code>cargo test --release --features gpu mirror_cost -- --ignored --nocapture</code></pre>
 <section id="in-the-browser" class="level3">
 <h3>In the browser</h3>
@@ -293,12 +359,11 @@ cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
 </section>
 <section id="source-and-scope" class="level3">
 <h3>Source and scope</h3>
-<p>The source tree separates scene descriptions, shared sampling, reference paths, CPU methods, GPU passes, benchmarks, the window and the game. The repository README maps experiments to files and gives the optional closed PLY workflow. The Stanford Bunny is credited to the Stanford University Computer Graphics Laboratory. The scan and its renders are excluded from this distribution.</p>
+<p>The source tree separates scene descriptions, shared sampling, reference paths, CPU methods, GPU passes, benchmarks, the window and the game. The repository README maps experiments to files and gives the optional closed PLY workflow. The gallery ships a derived field and images of the Stanford Bunny from the Stanford University Computer Graphics Laboratory under <a href="https://graphics.stanford.edu/data/3Dscanrep/">separate terms</a>. The source scan is omitted.</p>
 <p>The experiments began in Cascade (checkpoint <code>7d4a29d4</code>). The empty-room controls and repeat runs were added after extraction into Chordlight. CPU comparisons come from separate runs of the individual experiments. Compare columns within a run. Each uses finite sampling and bounded paths. The static field, turntable and arena answer distinct questions and have different error sources.</p>
 </section>
 </section>
 
-<p class="keywords"><strong>Live demo update</strong> Since the archived v1.0.0 release, the arena has added a mirrored gallery with seven rabbits. Press J or tap Rabbits to visit. Their shared distance field comes from the Stanford University Computer Graphics Laboratory and has <a href="models/LICENSE.txt">separate terms</a>.</p>
 </article>
 </main>
 <footer>
@@ -306,6 +371,7 @@ cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
 <a href="https://zenodo.org/records/25172852">DOI 10.5281/zenodo.25172852</a>
 <a href="https://github.com/tavurth/chord-light/issues">Report an issue on GitHub</a>
 <a href="chordlight.pdf">Open the PDF ↗</a>
+<a href="models/roman-LICENSE.txt">Marcus Aurelius · Musée Saint-Raymond / IMA Solutions · CC0</a>
 <a href="models/LICENSE.txt">Stanford Bunny · Stanford University Computer Graphics Laboratory · Model terms</a>
 </footer>
 <script>

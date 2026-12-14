@@ -49,6 +49,8 @@ Chordlight</a>
 <input id="depth" type="range" min="1" step="1">
 <button id="secondary" title="Mirror bounces after reflection or refraction (B). Limited by the main slider.">Secondary 2</button></div>
 <button id="gallery" title="Jump between the court and jade gallery (J)">Rabbits</button>
+<button id="subject" title="Cycle the gallery centrepiece through Bunny, Marcus and Selene (V)">Bunny</button>
+<button id="texture" title="Toggle the central statue’s painted pattern (T)">Texture on</button>
 <button id="settings">Settings</button>
 <button id="expand">Fullscreen</button><button id="close-game">Exit</button></div>
 <canvas id="court" tabindex="0" width="768" height="768" aria-label="Kick all three gold balls into the amber goal" aria-describedby="help"></canvas>
@@ -60,7 +62,7 @@ Chordlight</a>
 <button data-key="KeyD" aria-label="Move right">→</button>
 <button data-key="Space">Kick</button><button data-key="KeyM">Mirrors</button>
 </div>
-<p class="note" id="help">WASD to move · Mouse or drag to aim · Click or Space to kick · J for rabbits · Esc to release or exit</p>
+<p class="note" id="help">WASD to move · Mouse or drag to aim · Click or Space to kick · J for rabbits · V to swap · T for texture · Esc to release or exit</p>
 </div>
 </div>
 </header>
@@ -85,6 +87,10 @@ Contents <span id="current-section"></span>
 <a href="#what-survives-a-moving-camera">Moving camera</a>
 <a href="#a-room-that-changes-every-frame">Mirror room</a>
 <a href="#the-cost-of-another-reflection">Measurements</a>
+<a href="#where-the-bake-gets-faster">Bake time</a>
+<a href="#seven-rabbits-one-shape">Jade gallery</a>
+<a href="#six-lookups-for-a-segment">Segment masks</a>
+<a href="#a-pattern-on-the-surface">Texture cost</a>
 <a href="#reproducing-the-experiments">Reproduction</a>
 </div>
 </nav>
@@ -94,11 +100,10 @@ Contents <span id="current-section"></span>
 <strong>William Harold Whitty</strong>
 <span>Independent researcher</span>
 <time datetime="2026-12-14">14 December 2026</time>
-<span>Preprint, version 1.0.0</span>
-<a href="https://zenodo.org/records/25172852">10.5281/zenodo.25172852</a>
+<span>Revised edition</span>
+<a href="https://zenodo.org/records/25172852">Archived preprint v1.0.0 ↗</a>
 </div>
 %REPORT%
-<p class="keywords"><strong>Live demo update</strong> Since the archived v1.0.0 release, the arena has added a mirrored gallery with seven rabbits. Press J or tap Rabbits to visit. Their shared distance field comes from the Stanford University Computer Graphics Laboratory and has <a href="models/LICENSE.txt">separate terms</a>.</p>
 </article>
 </main>
 <footer>
@@ -106,6 +111,7 @@ Contents <span id="current-section"></span>
 <a href="https://zenodo.org/records/25172852">DOI 10.5281/zenodo.25172852</a>
 <a href="https://github.com/tavurth/chord-light/issues">Report an issue on GitHub</a>
 <a href="chordlight.pdf">Open the PDF ↗</a>
+<a href="models/roman-LICENSE.txt">Marcus Aurelius · Musée Saint-Raymond / IMA Solutions · CC0</a>
 <a href="models/LICENSE.txt">Stanford Bunny · Stanford University Computer Graphics Laboratory · Model terms</a>
 </footer>
 <script>

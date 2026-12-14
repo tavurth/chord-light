@@ -58,9 +58,9 @@ function setup(mode,{touch=false,dpr=1}={}) {
           state.mips = (state.mips ?? 0) + 1;
           return;
         }
-        assert.equal(data.length,128**3);
+        assert.equal(data.length,3*128**3);
         assert.equal(layout.bytesPerRow,128);
-        assert.equal(size[2],128);
+        assert.equal(size[2],384);
       },
       writeBuffer(_,offset,data) { state.frame = new Float32Array(data.slice().buffer); },
       submit:noop
@@ -117,14 +117,14 @@ const reduced = setup('reduced');
 await reduced.visible(true);
 assert.equal(reduced.requests,0);
 await reduced.elements.launch.onclick({pointerType:'touch'});
-assert.equal(reduced.requests,2);
-assert.deepEqual(reduced.files,['arena.wasm','models/stanford-bunny.sdf']);
+assert.equal(reduced.requests,4);
+assert.deepEqual(reduced.files,['arena.wasm','models/stanford-bunny.sdf','models/roman.sdf','models/bust.sdf']);
 assert.ok(!reduced.document.pointerLockElement);
 
 const denied = setup('denied');
 const preview = denied.visible(true);
 await Promise.all([preview,denied.elements.launch.onclick()]);
-assert.equal(denied.requests,2);
+assert.equal(denied.requests,4);
 assert.ok(denied.elements.cover.hidden && !denied.document.pointerLockElement);
 denied.tick(10);
 const drag = {pointerId:2,button:0,clientX:30,clientY:30};
@@ -171,9 +171,12 @@ mobile.elements.gallery.onclick(tap);
 mobile.tick(60);
 assert.equal(mobile.mips,9);
 assert.equal(mobile.elements.texture.textContent,'Texture on');
+assert.equal(mobile.elements.subject.textContent,'Bunny');
+mobile.elements.subject.onclick();
 mobile.elements.texture.onclick();
 mobile.tick(70);
 assert.equal(mobile.elements.texture.textContent,'Texture off');
+assert.equal(mobile.elements.subject.textContent,'Marcus');
 assert.equal(mobile.frame.at(-1),4);
 assert.equal(mobile.elements.secondary.textContent,'Secondary 4');
 assert.ok(mobile.frame[2] > 27 && mobile.frame[6] > 0);
@@ -243,7 +246,7 @@ assert.equal(cadence.textContent,'');
 state.elements['close-game'].onclick();
 assert.ok(!cover.hidden && !state.elements.player.hidden && state.elements.player.inert);
 await launch.onclick();
-assert.equal(state.requests,2);
+assert.equal(state.requests,4);
 state.lose('simulated device loss');
 await new Promise(resolve => setImmediate(resolve));
 assert.ok(!fallback.hidden && !cover.hidden && state.elements.player.hidden);

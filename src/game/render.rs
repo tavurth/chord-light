@@ -26,8 +26,8 @@ impl Court {
             device.create_texture_with_data(
                 queue,
                 &TextureDescriptor {
-                    label: Some("Stanford Bunny distance field"),
-                    size: Extent3d { width: edge, height: edge, depth_or_array_layers: edge },
+                    label: Some("Gallery distance fields"),
+                    size: Extent3d { width: edge, height: edge, depth_or_array_layers: edge * gallery::MODELS as u32 },
                     mip_level_count: 1,
                     sample_count: 1,
                     dimension: TextureDimension::D3,

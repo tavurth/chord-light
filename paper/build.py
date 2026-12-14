@@ -22,12 +22,19 @@ ALT = {
     "Torus": "Translucent torus",
     "mirrors-64": "The same mirror room with 64 reflections",
     "game": "A gold ball lined up with the goal",
+    "jade-gallery": "A jade rabbit reflected in the gallery floor, walls and ceiling",
+    "glass-rabbit": "A glass rabbit refracting the bright outlines of the mirror room",
+    "painted": "Cobalt rosettes across the surface of the Stanford Bunny",
+    "roman": "A jade rendering of the Roman portrait of Marcus Aurelius",
     "slider": "Arena settings showing bounces and ball count",
 }
 TABLES = {
     "bundles": "Render times in milliseconds and unresolved first hits",
     "transfer": "Time and error for the procedural shells",
     "arena": "Mirror room median offscreen draw time in milliseconds",
+    "rabbits": "Median offscreen draw time by view and secondary mirror limit",
+    "segments": "Mirror room with 96 balls, median offscreen draw time",
+    "finish": "Median offscreen draw time with plain jade and cobalt decoration",
 }
 
 
@@ -69,7 +76,8 @@ def table(name, web):
         def row(values, tag):
             return "<tr>" + "".join(f"<{tag}>{escape(v)}</{tag}>" for v in values) + "</tr>"
         body = "".join(row(r, "td") for r in rows)
-        samples = '<a href="arena-samples.csv" download>Raw samples ↓</a>' if name == "arena" else ""
+        samples = (f'<a href="{name}-samples.csv" download>Raw samples ↓</a>'
+                   if name in {"arena", "rabbits", "segments", "finish"} else "")
         plot = arena_plot(head, rows) if name == "arena" else ""
         number = list(TABLES).index(name) + 1
         return (f'<div class="dataset"><div class="table-label">Table {number:02}</div>'
@@ -127,6 +135,8 @@ def figure(names, caption, number, web):
     width = "0.47" if len(paths) == 2 else ("0.50" if names == "glass-indices" else "1")
     if names == "game slider":
         width = "0.39"
+    elif names in {"jade-gallery glass-rabbit", "painted roman"}:
+        width = "0.32"
     line = r"\hspace{0.02\linewidth}".join(r"\includegraphics[width=" + width + r"\linewidth]{" + p + "}" for p in paths)
     return (r"\begin{center}" + line + r"\end{center}" + "\n" +
             r"\figtext{Figure " + str(number) + ". " + caption + "}")

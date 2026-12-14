@@ -1,0 +1,14 @@
+Marcus Aurelius, Musée Saint-Raymond, Toulouse, inventory Ra 61 b
+3D model by Musée Saint-Raymond / IMA Solutions
+
+The museum's scan is available under the Creative Commons CC0 1.0
+Universal Public Domain Dedication.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Source and rights statement
+https://commons.wikimedia.org/wiki/File:MSR-Marc_Aur%C3%A8le-Ra61b.stl
+Original binary STL
+https://upload.wikimedia.org/wikipedia/commons/d/d1/MSR-Marc_Aur%C3%A8le-Ra61b.stl
+
+Chordlight rotated and scaled the geometry and converted it to a 128 × 128 × 128
+signed distance field. See tools/roman.py for the reproducible conversion.

@@ -9,6 +9,7 @@ struct Orb {
 }
 struct Statue {
     centre: vec4f, // position, box width
+    atlas: vec4f, // Z offset and scale within the shared volume
     material: vec4f, // yaw cosine and sine, IOR (0 jade, -1 painted), enclosing radius
 }
 const MASK_GROUPS = MAX_BALLS/128u;

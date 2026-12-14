@@ -40,6 +40,7 @@ pub(super) struct Game {
     bounces: u32,
     pub(crate) secondary_limit: u32,
     pub(crate) textured: bool,
+    pub(crate) subject: usize,
 }
 
 impl Default for Game {
@@ -64,6 +65,7 @@ impl Game {
             bounces: 6,
             secondary_limit: 2,
             textured: true,
+            subject: 0,
         }
     }
 
@@ -109,7 +111,15 @@ impl Game {
         }
     }
 
+    fn statues(&self) -> &'static [gallery::Statue] {
+        &gallery::DISPLAYS[self.subject]
+    }
+
     pub fn key(&mut self, key: KeyCode, down: bool) {
+        if key == KeyCode::KeyV && down {
+            self.subject = (self.subject + 1) % gallery::MODELS;
+            return;
+        }
         if key == KeyCode::KeyT && down {
             self.textured = !self.textured;
             return;
@@ -152,7 +162,7 @@ impl Game {
         }
         let score = self.score();
         let status = if score == 3 { "Clear!" } else { "Gold into the goal" };
-        format!("{status}  ·  {score}/3   J  rabbits   T  texture   B  secondary {}   Tab  settings   M  mirrors   WASD  move   Click  kick   G  viewer",self.secondary_limit)
+        format!("{status}  ·  {score}/3   J  rabbits   V  statue   T  texture   B  secondary {}   Tab  settings   M  mirrors   WASD  move   Click  kick   G  viewer",self.secondary_limit)
     }
 
     pub fn advance(&mut self, dt: f32) -> bool {
@@ -171,7 +181,8 @@ impl Game {
     fn step(&mut self) {
         self.ticks += 1;
         self.cooldown = (self.cooldown - STEP).max(0.);
-        self.player.step(STEP, BOUNDS);
+        let statues = self.statues();
+        self.player.step(STEP, BOUNDS, statues);
         let mut old_z = [0.; arena::MAX];
         for (z, b) in old_z.iter_mut().zip(&self.balls) {
             *z = b.p.z;
@@ -203,7 +214,7 @@ impl Game {
                 b.v = Vec3::ZERO;
                 continue;
             }
-            b.contain(BOUNDS, STEP, z);
+            b.contain(BOUNDS, STEP, z, statues);
         }
     }
 }

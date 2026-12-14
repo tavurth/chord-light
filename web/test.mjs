@@ -9,18 +9,35 @@ function frame(dt = 0) {
 }
 const ptr = g.shader();
 const shader = new TextDecoder().decode(new Uint8Array(g.memory.buffer, ptr, g.shader_len()));
-for (const file of ["gpu/screen","game/court","game/lights","game/balls","game/gallery","game/mirrors","game/panel"]) {
+for (const file of ["gpu/screen","game/court","shared/segments","game/lights","game/balls","game/gallery","game/mirrors","game/panel"]) {
   assert.ok(shader.includes(read("src/" + file + ".wgsl").toString()), file);
 }
 const data = read('docs/models/stanford-bunny.sdf');
 assert.equal(data.length,g.field_size()**3);
 const fieldPtr = g.field_ptr();
 new Uint8Array(g.memory.buffer,fieldPtr,data.length).set(data);
+assert.equal(g.field_count(),3);
+for (const [index, name] of ['roman','bust'].entries()) {
+  const field = read('docs/models/'+name+'.sdf');
+  assert.equal(field.length,data.length);
+  new Uint8Array(g.memory.buffer,fieldPtr+(index+1)*data.length,data.length).set(field);
+}
 const start = frame();
+g.key(16,1);
+assert.equal(g.subject(),1);
+const roman = frame();
+assert.notDeepEqual(roman,start);
+g.key(16,1);
+assert.equal(g.subject(),2);
+assert.notDeepEqual(frame(),roman);
+g.key(16,1);
+assert.deepEqual(frame(),start);
 assert.equal(g.textured(),1);
 g.key(15,1); // T
 assert.equal(g.textured(),0);
-assert.equal(frame().filter((v,i) => v!==start[i]).length,1);
+// Compare bits because a packed object mask can be a NaN as a float.
+const original = new Uint32Array(start.buffer);
+assert.equal(new Uint32Array(frame().buffer).filter((v,i) => v!==original[i]).length,1);
 g.key(15,0);
 assert.equal(g.textured(),0);
 g.key(15,1);

@@ -1,8 +1,9 @@
-//! One signed distance volume, instanced for both collision and rendering.
+//! Signed distance volumes, instanced for both collision and rendering.
 use super::BOUNDS;
 use glam::Vec3;
 
 pub(crate) const SIZE: usize = 128;
+pub(crate) const MODELS: usize = 3;
 pub(crate) const BYTES: usize = SIZE * SIZE * SIZE;
 // Covers the scan plus a voxel diagonal for trilinear interpolation.
 // The regression test in game::tests checks every texel that can produce a hit.
@@ -18,20 +19,25 @@ thread_local! {
 #[cfg(target_arch = "wasm32")]
 fn load() -> Vec<u8> {
     // Filled once by arena.js before the first frame.
-    vec![0; BYTES]
+    vec![0; MODELS * BYTES]
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn load() -> Vec<u8> {
-    let path = "docs/models/stanford-bunny.sdf";
-    let bytes = std::fs::read(path)
-        .or_else(|_| std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path)))
-        .expect("Missing docs/models/stanford-bunny.sdf");
-    assert_eq!(bytes.len(), BYTES, "Invalid distance field size");
-    bytes
+    let mut atlas = Vec::with_capacity(MODELS * BYTES);
+    for path in ["docs/models/stanford-bunny.sdf", "docs/models/roman.sdf", "docs/models/bust.sdf"] {
+        let bytes = std::fs::read(path)
+            .or_else(|_| std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path)))
+            .unwrap_or_else(|e| panic!("{path}: {e}"));
+        assert_eq!(bytes.len(), BYTES, "Invalid distance field size for {path}");
+        atlas.extend(bytes);
+    }
+    atlas
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct Statue {
+    pub model: usize,
     pub centre: Vec3,
     pub size: f32,
     pub yaw: f32,
@@ -49,7 +55,7 @@ use Finish::*;
 
 const fn statue(x: f32, z: f32, size: f32, yaw: f32, finish: Finish) -> Statue {
     // The scan spans 118 of the 128 texels vertically. Seat the feet just below the floor.
-    Statue { centre: Vec3::new(x, size * 0.45, DOOR + z), size, yaw, finish }
+    Statue { model: 0, centre: Vec3::new(x, size * 0.45, DOOR + z), size, yaw, finish }
 }
 
 pub(super) const STATUES: [Statue; 7] = [
@@ -61,6 +67,16 @@ pub(super) const STATUES: [Statue; 7] = [
     statue(-4.2, 15.25, 4.5, -2.85, Jade),
     statue(4.1, 15.25, 4.65, -1.9, Glass(1.67)),
 ];
+
+pub(super) const DISPLAYS: [[Statue; 7]; MODELS] = {
+    let mut roman = STATUES;
+    roman[3].model = 1;
+    roman[3].yaw = 0.2;
+    let mut selene = STATUES;
+    selene[3].model = 2;
+    selene[3].yaw = 0.26;
+    [STATUES, roman, selene]
+};
 
 // Same texel centres and trilinear interpolation as textureSampleLevel.
 // Outside the volume, extend the positive border by the distance to the box.
@@ -79,16 +95,17 @@ fn distance(field: &[u8], local: Vec3) -> f32 {
     ((mix(plane(z), plane(z + 1), f.z) - 127.5) / 8. + p.distance(q)) / scale
 }
 
-pub(super) fn contact(p: Vec3, radius: f32, horizontal: bool) -> Vec3 {
+pub(super) fn contact(p: Vec3, radius: f32, horizontal: bool, statues: &[Statue]) -> Vec3 {
     if p.z < DOOR {
         return Vec3::ZERO;
     }
-    FIELD.with_borrow(|field| {
-        for s in &STATUES {
+    FIELD.with_borrow(|atlas| {
+        for s in statues {
             let delta = p - s.centre;
             if delta.abs().max_element() > RADIUS * s.size + radius {
                 continue;
             }
+            let field = &atlas[s.model * BYTES..(s.model + 1) * BYTES];
             let rotation = glam::Quat::from_rotation_y(s.yaw);
             let q = rotation.conjugate() * delta / s.size;
             let overlap = radius - distance(field, q) * s.size;

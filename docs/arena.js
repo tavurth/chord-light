@@ -7,7 +7,7 @@
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let loading, paused = reduced.matches;
   const keys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown',
-    'ArrowRight','ShiftLeft','Space','KeyM','KeyN','KeyR','KeyJ','KeyB'];
+    'ArrowRight','ShiftLeft','Space','KeyM','KeyN','KeyR','KeyJ','KeyB','KeyT','KeyV'];
   let game, render, dragging, frame = 0, last = 0, panel = false;
   const depth = el('depth'), cadence = el('cadence');
   let visible = false, sampleStart = 0, intervals = 0;
@@ -29,8 +29,10 @@
   async function init() {
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) throw new Error('No WebGPU adapter available');
-    const [response,model] = await Promise.all([fetch('arena.wasm'),fetch('models/stanford-bunny.sdf')]);
-    if (!model.ok) throw new Error('Missing Stanford Bunny distance field');
+    const [response,...models] = await Promise.all([
+      fetch('arena.wasm'),fetch('models/stanford-bunny.sdf'),fetch('models/roman.sdf'),fetch('models/bust.sdf')
+    ]);
+    if (models.some(m => !m.ok)) throw new Error('Missing gallery distance field');
     if (!response.ok) throw new Error('Missing arena.wasm');
     const {instance} = await WebAssembly.instantiate(await response.arrayBuffer());
     const g = instance.exports;
@@ -58,18 +60,37 @@
       size:g.frame_len(),usage:GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
     });
     const size = g.field_size();
-    const field = new Uint8Array(await model.arrayBuffer());
-    if (field.length !== size**3) throw new Error('Invalid Stanford Bunny volume size');
-    bytes(g.field_ptr(),field.length).set(field);
+    if (g.field_count() !== models.length) throw new Error('Wrong number of gallery models');
+    const fields = await Promise.all(models.map(m => m.arrayBuffer()));
+    const field = bytes(g.field_ptr(),size**3 * models.length);
+    fields.forEach((data,i) => {
+      if (data.byteLength !== size**3) throw new Error('Invalid gallery volume size');
+      field.set(new Uint8Array(data),i*size**3);
+    });
     const volume = device.createTexture({
-      dimension:'3d', size:[size,size,size], format:'r8unorm',
+      dimension:'3d', size:[size,size,size*models.length], format:'r8unorm',
       usage:GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
     });
-    device.queue.writeTexture({texture:volume},field,{bytesPerRow:size,rowsPerImage:size},[size,size,size]);
+    device.queue.writeTexture({texture:volume},field,{bytesPerRow:size,rowsPerImage:size},[size,size,size*models.length]);
     const sampler = device.createSampler({minFilter:'linear',magFilter:'linear'});
+    const edge = g.tile_size(), levels = g.tile_levels();
+    const tile = device.createTexture({
+      size:[edge,edge],format:'r8unorm',mipLevelCount:levels,
+      usage:GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST
+    });
+    let ptr = g.tile_ptr();
+    for (let mipLevel=0; mipLevel<levels; mipLevel++) {
+      const w = edge >> mipLevel;
+      device.queue.writeTexture({texture:tile,mipLevel},bytes(ptr,w*w),{bytesPerRow:w},[w,w]);
+      ptr += w*w;
+    }
+    const tiled = device.createSampler({
+      addressModeU:'repeat',addressModeV:'repeat',minFilter:'linear',magFilter:'linear',mipmapFilter:'linear'
+    });
     const group = device.createBindGroup({
       layout:pipeline.getBindGroupLayout(0), entries:[
-        {binding:0,resource:{buffer}}, {binding:1,resource:volume.createView()}, {binding:2,resource:sampler}
+        {binding:0,resource:{buffer}}, {binding:1,resource:volume.createView()}, {binding:2,resource:sampler},
+        {binding:3,resource:tile.createView()}, {binding:4,resource:tiled}
       ]
     });
     context.configure({device,format,viewFormats:[srgb],alphaMode:'opaque'});
@@ -91,6 +112,10 @@
       if (el('depth-value').textContent !== String(limit)) el('depth-value').textContent = limit;
       const secondary = 'Secondary ' + g.secondary_limit();
       if (el('secondary').textContent !== secondary) el('secondary').textContent = secondary;
+      const subject = ['Bunny','Marcus','Selene'][g.subject()];
+      if (el('subject').textContent !== subject) el('subject').textContent = subject;
+      const texture = g.textured() ? 'Texture on' : 'Texture off';
+      if (el('texture').textContent !== texture) el('texture').textContent = texture;
       device.queue.writeBuffer(buffer,0,uniforms);
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginRenderPass({colorAttachments:[{
@@ -243,11 +268,13 @@
   });
   depth.oninput = () => { game.set_bounces(depth.valueAsNumber); request(); };
   depth.onpointerup = focus;
-  el('secondary').onclick = () => {
-    game.key(keys.indexOf('KeyB'),true);
-    focus();
-    request();
-  };
+  for (const [id,key] of [['secondary','KeyB'],['texture','KeyT'],['subject','KeyV']]) {
+    el(id).onclick = () => {
+      game.key(keys.indexOf(key),true);
+      focus();
+      request();
+    };
+  }
   el('gallery').onclick = e => {
     if (panel) settings(false,e);
     game.key(keys.indexOf('KeyJ'),true);

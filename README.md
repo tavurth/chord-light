@@ -10,6 +10,23 @@ Then walk into a room of mirrors and change the ray budget as you play.
 
 ![Mirror room at six bounces](docs/figures/mirrors.png)
 
+## What got faster
+
+The [revised paper](https://tavurth.github.io/chord-light/#where-the-bake-gets-faster)
+adds the gallery and the experiments below. The DOI identifies the original
+v1.0.0 preprint. All timings here are local measurements on an Apple M4 Max.
+
+| Work measured | Before | After | Where the saving comes from |
+| --- | ---: | ---: | --- |
+| Classify cells for the CPU lighting bake | 4.606 ms | 0.419 ms | One inside test per uninterrupted stretch of unmarked cells |
+| Convert the Stanford scan to a distance field, offline | 1.73 s | 32.9 ms | Scanline winding, triangle distances and separable distance transforms |
+| Draw the 96-ball mirror room, six camera bounces | 9.995 ms | 5.167 ms | Reject balls outside each ray segment before testing intersections |
+
+The elevenfold change covers only classification. The offline conversion
+produces geometry once. Only the last row measures a draw, including CPU
+setup, submission and GPU completion at 1536 × 1536. See the
+[measurement record](paper/README.md#measurement-record) for revisions and samples.
+
 ## Citation
 
 Whitty, W. H. (2026). *Chordlight: Reusing Light Transport Across Rays and Frames*
@@ -48,6 +65,8 @@ these devices. Other browsers use the display pixel ratio and start with
 96 balls and six bounces. The live slider allows 1 to 64 bounces, and
 **Settings** allows 3 to 256 balls on either profile.
 Press **J** or tap **Rabbits** to visit the gallery and again to return to the court.
+**V** cycles through the rabbit, Marcus Aurelius and Selene. **T** toggles a cobalt
+pattern on the centrepiece. The same controls are buttons on touch screens.
 Keyboard input applies while the canvas is focused. The browser reports
 frame intervals measured with requestAnimationFrame. They include display
 pacing and can differ from the native offscreen times in the paper.
@@ -198,6 +217,32 @@ panel rebuilds visibility and reuses links. Moving geometry rebuilds
 the field. The separate CPU lookup benchmark starts from known diffuse
 hits and includes addressing, interpolation and RGB writes. Its median
 and the visibility medians cover eleven runs each after a warmup.
+
+## Segment masks for moving objects
+
+A ray can hit a shape only if its segment overlaps the shape's bounds
+on all three axes. The [shared index](src/shared/segments.rs) takes a
+stream of object IDs, centres and half extents. For each axis it sweeps
+the lower endpoints forward and the upper endpoints backward across 16
+bins. Lookup combines six masks, one per endpoint per axis. Ties and
+out-of-range coordinates keep potential hits. The caller supplies a
+conservative bound and performs its own exact test on every survivor.
+
+* The [arena](src/game/frame.rs) builds 3 KiB of masks per draw for up
+  to 256 balls. The [GPU](src/shared/segments.wgsl) reads them 128 bits
+  at a time and tests IDs in order. Statue bounds go through the existing
+  sphere test before distance marching.
+* The [CPU comparison](src/benchmarks/gallery.rs) uses one 32-bit word
+  per bin for spheres and rotated panels. It uses camera tiles for the
+  first hit and bounds reflected segments by the next wall. The command
+  below writes a comparison strip and an error image. The original
+  angular index remains available in the mirror experiment.
+
+```sh
+cargo run --locked --release -- --segments target/chordlight 256 16
+cargo test --locked --release -- reflected_paths_match_full_scan
+cargo test --locked --release --features gpu -- shared_interior --nocapture
+```
 
 ## Mirror gallery
 
@@ -623,6 +668,8 @@ ring marks the ball in reach, and the lights above the goal count scores.
 | Space or left click | Kick in the direction you face. Look up to loft the ball. |
 | Tab | Pause and adjust Bounces or Balls. Drag either slider, or select with ↑/↓ and adjust with ←/→. Play or Tab resumes. |
 | B | Cycle the secondary mirror limit between 2, 4 and 6 |
+| T | Toggle the painted surface on the centrepiece |
+| V | Cycle through the rabbit, Marcus Aurelius and Selene |
 | J | Jump between the court and the jade gallery, keeping the current match |
 | M | Toggle mirrors on the four walls of the main court |
 | N / Shuffle | Restart with new light paths, ball positions, sizes and finishes |
@@ -641,9 +688,33 @@ reflection. Jade uses a local estimate of scattered light. Secondary
 hits on statues use simplified shading. The gallery was added after
 the v1.0.0 measurements.
 
-The [model and terms](docs/models/LICENSE.txt) ship beside the site.
+The source PLY lists 35,947 vertices and 69,451 triangles. Its faces
+reference 34,834 vertices. Closing five openings yields 69,674 triangles.
+The game samples one field for all seven instances, including their
+reflections. Extra mirror paths cost ray queries and shading, with no
+additional vertices. The optional studio mesh uses a different repair.
+
+The central rabbit starts painted. Toggle **T** to see plain jade, or
+**V** to see the [Roman bust of Marcus Aurelius](https://commons.wikimedia.org/wiki/File:MSR-Marc_Aur%C3%A8le-Ra61b.stl)
+from Musée Saint-Raymond / IMA Solutions ([CC0, source and conversion](docs/models/roman-LICENSE.txt)).
+Press **V** again for [Selene](examples/bake_statue.rs), an original procedural
+bust. The three 2 MiB fields share one 3D texture. Rendering and collisions
+select the same model. The cobalt decoration is our own. A [256 × 256 tile](src/game/glaze.rs)
+supplies the pattern. Three planar samples blend by the local normal.
+The nine mip levels occupy 87,381 bytes. Regenerate Selene with
+`cargo run --locked --release --example bake_statue -- docs/models/bust.sdf`.
+
+The [Roman converter](tools/roman.py) takes the museum’s 489,920-triangle
+STL, checks its hash and turns the face toward the gallery entrance.
+The [paired measurements](docs/finish.csv) include whole draws at 1536 × 1536
+on an M4 Max. With six camera and two secondary bounces Marcus took
+11.837 ms in jade and 11.775 ms painted. The difference changes sign at
+six secondary bounces. See the [samples](docs/finish-samples.csv) or run
+`cargo test --locked --release --features gpu texture_cost -- --ignored --nocapture`.
+
+The [Stanford terms](docs/models/LICENSE.txt) ship with the bunny.
 Keep the `docs/models/` folder with the native game. The browser loads
-the same file once at startup. To reproduce it from Stanford's archive
+the three fields once at startup. To reproduce the rabbit from Stanford's archive
 with Rust, run from the repository root.
 
 ```sh
@@ -698,6 +769,9 @@ For the current court, jade gallery and glass views, run
 `cargo test --release --features gpu -- gallery_cost --ignored --nocapture`.
 This measures 96 balls and six primary mirror bounces at 1536 × 1536,
 with two warmups and nine timed offscreen draws for each secondary limit.
+This test uses plain jade. The [gallery table](docs/rabbits.csv) predates
+the ball masks. Run `cargo test --locked --release --features gpu -- texture_cost --ignored --nocapture`
+to compare the two finishes on each shape at the same camera pose.
 
 To compare reflection costs, run the fixed mirror-room view offscreen.
 

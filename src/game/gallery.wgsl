@@ -1,6 +1,6 @@
 // The original scan is sampled in a unit cube centred on the origin.
 // Hit indices above MAX_BALLS are instances. MAX_BALLS itself means a miss.
-@group(0) @binding(1) var bunny: texture_3d<f32>;
+@group(0) @binding(1) var models: texture_3d<f32>;
 @group(0) @binding(2) var filtering: sampler;
 
 fn local_dir(s: Statue, v: vec3f) -> vec3f {
@@ -8,14 +8,18 @@ fn local_dir(s: Statue, v: vec3f) -> vec3f {
     return vec3f(cs.x*v.x-cs.y*v.z,v.y,cs.y*v.x+cs.x*v.z);
 }
 
-fn field(q: vec3f) -> f32 {
-    let sample = textureSampleLevel(bunny,filtering,q+0.5,0.0).r;
+fn field(s: Statue, q: vec3f) -> f32 {
+    // Clamp within the selected model, including gradient taps on the seam.
+    let edge = 0.5/128.0;
+    let z = clamp(q.z+0.5,edge,1.0-edge);
+    let uvw = vec3f(q.xy+0.5,s.atlas.x+s.atlas.y*z);
+    let sample = textureSampleLevel(models,filtering,uvw,0.0).r;
     return (sample-0.5)*(255.0/(8.0*128.0));
 }
 
 fn gradient(s: Statue, q: vec3f) -> vec3f {
     let h = vec3f(0.0078125,0,0);
-    let n = vec3f(field(q+h)-field(q-h),field(q+h.yxy)-field(q-h.yxy),field(q+h.yyx)-field(q-h.yyx));
+    let n = vec3f(field(s,q+h)-field(s,q-h),field(s,q+h.yxy)-field(s,q-h.yxy),field(s,q+h.yyx)-field(s,q-h.yyx));
     let cs = s.material.xy;
     return normalize(vec3f(cs.x*n.x+cs.y*n.z,n.y,-cs.y*n.x+cs.x*n.z));
 }
@@ -49,7 +53,7 @@ fn gallery_hit(o: vec3f, d: vec3f, previous: Hit, wall: f32) -> Hit {
         var t = max(0.0,max(lo.x,max(lo.y,lo.z)));
         let end = min(min(wall,best.t)/size,min(hi.x,min(hi.y,hi.z)));
         for(var j=0; j<64 && t<end; j++){
-            let dist = field(origin+dir*t);
+            let dist = field(s,origin+dir*t);
             if dist<0.00065 {
                 best = Hit(t*size,MAX_BALLS+1u+i);
                 break;
@@ -92,9 +96,9 @@ fn shade_stone(p: vec3f, d: vec3f, s: Statue, q: vec3f, n: vec3f, travel: f32) -
         tint = glaze(q,local_dir(s,n),travel,s.centre.w);
     }
     let key = normalize(vec3f(-0.48,0.78,-0.39));
-    let occlusion = clamp(field(q+local_dir(s,n)*0.055)*18.0,0.15,1.0);
+    let occlusion = clamp(field(s,q+local_dir(s,n)*0.055)*18.0,0.15,1.0);
     let front = tint*(0.17+0.59*max(dot(n,key),0.0)+spill(p,n,0.64));
-    let thin = exp(24.0*min(0.0,field(q-local_dir(s,n)*0.065)));
+    let thin = exp(24.0*min(0.0,field(s,q-local_dir(s,n)*0.065)));
     let back = vec3f(0.12,0.63,0.31)*thin*(1.0-dot(n,key));
     let sheen = pow(1.0-clamp(-dot(n,d),0.0,1.0),3.0);
     return (front+back+LAMP*0.36*sheen)*occlusion*smoothstep(-0.15,0.38,p.y);
@@ -122,7 +126,7 @@ fn statue_light(p: vec3f, d: vec3f, id: u32, travel: f32) -> vec3f {
         let dir = local_dir(s,inside);
         var t = 0.004;
         for(var j=0; j<48; j++){
-            let depth = -field(pos+dir*t);
+            let depth = -field(s,pos+dir*t);
             if depth<0.0005 { break; }
             t += depth*0.85;
         }
