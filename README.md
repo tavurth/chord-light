@@ -2,13 +2,16 @@
 
 [![Preprint DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25172852.svg)](https://doi.org/10.5281/zenodo.25172852)
 
-[Read the illustrated report](docs/index.html) · [Download the PDF](docs/chordlight.pdf) · [Rebuild the publication](paper/README.md)
+**[▶ Play here](https://tavurth.github.io/chord-light/)** · [Read the illustrated report](https://tavurth.github.io/chord-light/#abstract) · [Download the PDF](docs/chordlight.pdf) · [Rebuild the publication](paper/README.md)
 
 How much light transport can a renderer reuse? Compare a scalar reference
 with cached light, bundles of rays and an interactive GPU preview.
 Kick balls into a room of mirrors and walk through a cloud shaped like the Stanford Bunny.
 
-![Mirror room at six bounces](docs/figures/mirrors.png)
+<a href="https://tavurth.github.io/chord-light/">
+  <img src="docs/figures/cloud-court.png" width="49%" alt="Play Chordlight on the court with glass balls and a cloud rabbit">
+  <img src="docs/figures/cloud-gallery.png" width="49%" alt="Explore the mirrored gallery with jade, porcelain and cloud rabbits">
+</a>
 
 ## What got faster
 
