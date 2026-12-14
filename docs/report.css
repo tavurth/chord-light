@@ -61,7 +61,7 @@ figure a{cursor:zoom-in}
 .chart{max-width:520px;margin:auto}
 figcaption{font-size:14px;margin-top:.95em;color:#475c64}
 figcaption b{color:var(--sea);margin-right:.5em;white-space:nowrap}
-.scroll,pre,math[display="block"]{overflow-x:auto}
+.scroll,pre,math[display="block"],article p:has(>math[display="block"]){overflow-x:auto}
 .scroll{margin-top:1.6em}
 table{border-collapse:collapse;width:100%;white-space:nowrap;font:15px/1.4 var(--sans);font-variant-numeric:tabular-nums}
 caption{text-align:left;margin-bottom:14px;font-weight:600}
@@ -71,7 +71,7 @@ td:first-child,th:first-child{text-align:left}
 .csv{display:inline-block;color:var(--sea);font:600 13px var(--sans);margin:12px 0}
 code{font: .84em/1.55 ui-monospace,monospace;overflow-wrap:anywhere}
 pre{padding:20px;background:#102a33;color:#a5f7e4;font-size:16px;border-radius:4px}
-footer{border-top:1px solid var(--rule);padding:28px 0 56px;color:var(--sea)}
+footer{flex-wrap:wrap;gap:14px 24px;border-top:1px solid var(--rule);padding:28px 0 56px;color:var(--sea)}
 @media(max-width:940px){
 main{display:block;max-width:760px}
 aside nav{display:flex;flex-wrap:wrap;gap:4px 16px;position:static;margin-bottom:2em}
@@ -92,8 +92,14 @@ output{font-size:14px}
 main{padding:30px 0}
 section.level2{padding:32px 0 18px}
 pre{font-size:15px}
+footer{flex-direction:column}
 }
-@media(max-width:390px){header nav div a:first-child{display:none}}
+@media(max-width:480px){header nav .run,.download span{display:none}}
+@media(max-width:360px){
+header nav{width:94%}
+header nav div{gap:9px}
+.wordmark{font-size:17px;gap:4px}
+}
 @media print{header,aside,footer,.csv{display:none}main{display:block}figure,table{break-inside:avoid}}
 [hidden]{display:none!important}
 .actions{display:flex;gap:28px;align-items:center;flex-wrap:wrap;margin-top:38px}
