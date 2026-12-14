@@ -1,0 +1,32 @@
+% The Openwork article layout used by Will Whitty. No custom style dependency.
+\documentclass[12pt,letterpaper]{article}
+\usepackage[margin=1in,headheight=15pt]{geometry}
+\usepackage[T1]{fontenc}
+\renewcommand{\rmdefault}{ptm}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{graphicx,booktabs,titlesec,fancyhdr,microtype}
+\usepackage[skip=9pt]{parskip}
+\usepackage[hidelinks,pdftitle={Chordlight: Reusing light transport across rays and frames},pdfauthor={Will Whitty}]{hyperref}
+\setlength{\parindent}{0pt}
+\setcounter{secnumdepth}{0}
+\titleformat{\section}{\bfseries\fontsize{16pt}{19pt}\selectfont}{}{0pt}{}
+\titleformat{\subsection}{\bfseries\fontsize{14pt}{16pt}\selectfont}{}{0pt}{}
+\titlespacing{\section}{0pt}{12pt}{10pt}
+\titlespacing{\subsection}{0pt}{8pt}{4pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[R]{\thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[R]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+\renewcommand{\arraystretch}{1.12}
+\raggedbottom
+\newcommand{\figtext}[1]{\par\smallskip{\fontsize{10.5pt}{12pt}\selectfont\itshape #1\par}}
+\begin{document}
+\thispagestyle{plain}
+\begin{center}
+{\fontsize{18pt}{21pt}\selectfont\bfseries Chordlight\\Reusing Light Transport Across Rays and Frames\par}
+\vspace{6pt}
+Will Whitty\textsuperscript{1}\\
+{\small\textsuperscript{1}Independent Researcher}
+\end{center}
+%REPORT%
+\end{document}

@@ -1,0 +1,4 @@
+Estimator,Render (ms),Linear RMSE,Mean bias
+First scatter,1995.52,0.019326,+0.000054
+Integration,7175.11,0.012715,-0.000230
+Transfer reuse,5744.41,0.012706,-0.000256

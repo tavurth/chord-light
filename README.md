@@ -1,0 +1,664 @@
+# Chordlight
+
+[Read the illustrated report](docs/index.html) · [Download the PDF](docs/chordlight.pdf) · [Rebuild the publication](paper/README.md)
+
+How much light transport can a renderer reuse? Compare a scalar reference
+with cached light, bundles of rays and an interactive GPU preview.
+Then walk into a room of mirrors and change the ray budget as you play.
+
+![Mirror room at six bounces](docs/figures/mirrors.png)
+
+## Quick start
+
+With Rust and Cargo installed, run these from this directory.
+
+```sh
+cargo test --locked --release
+cargo run --locked --release --features gpu -- --spin --shells
+```
+
+Press **G** for the arena, **S** to back through the mirror doorway and
+**Tab** for the sliders. **N** shuffles the extra balls and lights.
+For a short CPU-only example try `cargo run --locked --release -- --glass target/chordlight 256 8`.
+Full benchmark settings take longer. The built-in scenes need no external models.
+
+## Dependencies
+
+The renderer uses glam, rayon
+and png. The strip writer uses ab_glyph with a system font. Set
+`CORNELL_FONT` to a TrueType font path if the default fonts are unavailable.
+The CPU renderer has no GPU dependencies by default. The optional GPU
+preview is also independent of Bevy, game geometry and game lighting.
+
+## Source map
+
+Start with a scene name and follow it across folders. For example,
+`shells` means the closed triangle meshes used to study scattering.
+
+```text
+chordlight/
+├── README.md               Experiments, commands and limitations
+├── docs/                   GitHub Pages site, images and PDF
+├── paper/                  Source and publication templates
+├── Cargo.toml              Optional gpu feature for the preview and window
+└── src/
+    ├── main.rs             Command-line dispatch
+    ├── scene/              Geometry, materials, light sources and cameras
+    ├── reference/          Baseline Cornell and mesh path tracers
+    ├── cpu/                Accelerated rendering
+    │   ├── bundles/        Classify groups of camera rays
+    │   └── shells/         Surface grid, radiance bake and volume transfers
+    ├── gpu/                GPU lookup, preview pipelines and WGSL
+    ├── shared/             Film sampling, optics, path walks and counters
+    ├── benchmarks/         Comparisons, timing, error images and strips
+    ├── window/             Scene selection, input and background rendering
+    └── game/               First-person arena and ball physics
+```
+
+### Trace one experiment
+
+1. Read [the mesh studio](src/scene/shells.rs) for the camera, lighting,
+   material and film samples. [The common path walk](src/shared/path.rs)
+   defines how rays reflect, refract and scatter.
+2. Compare [the scalar reference](src/reference/shells.rs) with
+   [CPU beam plans](src/cpu/shells/mod.rs). The reference can search the
+   mesh at each step. A beam plan can reuse a decision across many pixels.
+   [The transfer comparison](src/benchmarks/transfer.rs) shows which
+   inputs and work counters each variant uses.
+3. Follow [the CPU bake](src/cpu/shells/radiance.rs) into
+   [the GPU preview](src/gpu/preview.rs). The preview approximates scattered
+   light with a lookup. Read [what the timings cover](#interpreting-the-timings)
+   before comparing it with full paths.
+
+### Extend the experiment
+
+- **Add a viewer model.** For a single mesh, use `--spin --mesh FILE.ply`.
+  For a built-in variant, follow `Model::torus` in [models.rs](src/scene/models.rs)
+  and register it once in [the scene list](src/window/scenes.rs). The three
+  viewer modes will share its geometry and camera.
+- **Try another solver.** Start with the same scene and film samples. Compare
+  linear RGB before display conversion. Keep setup time separate from render
+  time and record which paths the method approximates. See
+  [the shell comparisons](src/benchmarks/shells.rs) for examples.
+- **Change interaction.** [Viewer controls](src/window/controls.rs) select
+  renderers and scenes. [Game rules](src/game/mod.rs) and
+  [court drawing](src/game/render.rs) live together outside the experiments.
+
+## Reproduce the comparisons
+
+From the repository root, render the six scene comparisons and the relighting strip with
+
+```sh
+cargo run --release -- --compare target/chordlight 768 256
+```
+
+The last three arguments are the output directory, square image width
+and samples per pixel (spp). The command shows the defaults. Without a
+mode flag, only the Cornell path tracer runs. It writes `direct.png`
+and `reference.png` from the same paths.
+
+Run the two comparison jobs separately for per-scene measurements.
+Keep timing runs serial, including the ignored tests within a binary.
+
+```sh
+cargo test --release -- render_comparisons --ignored --nocapture
+cargo test --release -- render_gallery --ignored --nocapture
+```
+
+## Reading the strips
+
+For each pose, the four captions give elapsed CPU render times in ms.
+The first three panels use the requested sample count. Compare the middle
+two for the same camera rays, resolution, exposure and six-hit limit.
+The last panel shows how the accelerated method looks at one sample per
+pixel. Aliasing is particularly visible in small mirror reflections.
+
+For the six scene comparisons, render times include camera rays,
+intersections and writing linear RGB in memory. The one-sample panel
+reports the median of eleven renders after a warmup. The other three
+panels each time one render. Setup or update time appears separately.
+Encoding PNGs, drawing labels and computing errors are outside both times.
+The console lists resident cache bytes including allocation capacity,
+excluding scratch buffers, the working images and the previous cache
+during replacement. The error image shows absolute linear channel
+differences multiplied by four before the common display transform.
+MAE and RMSE use unscaled linear RGB. The reference has finite sampling
+noise and the errors include it.
+
+The accelerated renderers [project object bounds](src/shared/film.rs) into
+8 by 8 pixel tiles once per render. A tile gives all of its camera rays
+a conservative candidate mask. Reflections take a new direction and
+leave that mask behind.
+
+## Cornell box
+
+See `base-strip.png`, then `light-strip.png` with the ceiling panel moved,
+then `block-strip.png` with the short block moved as well.
+
+The [scene](src/scene/cornell.rs) has two rotated blocks, coloured diffuse walls
+and a mirror sphere. The [reference](src/reference/cornell.rs) samples the area
+light at each diffuse hit, with cosine-weighted diffuse bounces and ideal
+mirror reflections. Direct light includes mirror views of directly lit
+surfaces. Bounced light colours the ceiling and the front of the short block.
+
+The [octree](src/cpu/shadow.rs) partitions the room top down around diffuse
+receivers. Each cube inherits 64 visibility decisions for the light panel.
+Bounds on the family of segments to each lamp sample settle clear and
+blocked directions. Individual rays resolve uncertain cases. Empty
+children have no storage. The builder publishes the results in a
+[face directory](src/cpu/field.rs) and discards the tree.
+
+The [transport solver](src/cpu/transport.rs) caches 256 directional links per
+surface sample and exchanges energy for up to six hits. The 64-cell room
+edge gives roughly 3 cm sample spacing. Links use nearest receivers.
+The final read interpolates four samples with buried points excluded.
+Same-face filters pool indirect and reflected lamp contributions. This
+can soften contact detail. Mirror views still trace a reflection ray.
+
+For more than four samples per pixel, a tile with no candidates allows
+a further shortcut. If the pixel corners all enter the room and hit the
+same wall, every subpixel ray intersects that plane. The renderer keeps
+all samples and tests the ceiling light at each intersection.
+
+A change in light colour or intensity scales the response. Moving the
+panel rebuilds visibility and reuses links. Moving geometry rebuilds
+the field. The separate CPU lookup benchmark starts from known diffuse
+hits and includes addressing, interpolation and RGB writes. Its median
+and the visibility medians cover eleven runs each after a warmup.
+
+## Mirror gallery
+
+See `gallery-strip.png`, then `gallery-light-strip.png` with the luminous
+ring moved, then `gallery-ball-strip.png` with the large sphere moved too.
+
+The [gallery](src/scene/gallery.rs) contains 24 spheres, six tilted mirror panels
+and illuminated walls. Every surface emits or reflects. The first panel
+shows only directly visible emitters. The reference follows each reflected
+ray and checks every object. The [directional index](src/cpu/angular.rs)
+uses three origin coordinates and two direction coordinates on a cube
+face. It rejects unreachable objects top down and publishes a 32-bit
+candidate mask per cell and angle. Each reflected ray reads a mask and
+checks the surviving shapes exactly. It can also exclude the convex
+object it just left. This tests acceleration of specular
+rays separately from the Cornell diffuse cache.
+
+Moving the ring changes a wall's emission pattern and leaves the index
+valid. A displayed 0.00 ms means the edit fell below the displayed
+precision. Moving a sphere rebuilds the index. The full scan and indexed
+tracer share intersection and material code, so agreement checks the
+index specifically.
+
+The [metal model](src/shared/metal.rs) uses Schlick Fresnel with RGB reflectance
+at normal incidence. Polished silver stays sharp. The side panels, gold
+and copper use different GGX roughnesses. Each glossy reflection samples
+one visible microfacet from a spherical cap and applies Smith masking.
+This costs more than an ideal mirror and adds sampling noise, most
+visible in the one-sample panel. The material parameters are illustrative.
+
+## Relighting a fixed view
+
+In [the fixed-view experiment](src/cpu/relight.rs) the left lights, right
+lights, key and fill each have an independent RGB setting. The tracer
+sums each circuit's contribution to every pixel over the same paths,
+including mixed emission on the halo. At 768 square this takes 27 MiB
+for four RGB vectors per pixel. Changing any combination of powers and
+colours takes four component-wise products and a sum per pixel. This
+works in linear light, before the display transform.
+
+In `gallery-relight-strip.png` the first panel lists the bake time after
+index construction. The middle pair compares a fresh full trace with
+the recombined dusk lighting. Floating-point summation order changes,
+so the log reports mean and maximum absolute linear channel error. The
+three recombination times are medians over eleven updates after a warmup,
+including output allocation and writes. They exclude tracing and baking.
+A camera, resolution, sampling, material, geometry or emitter placement
+change requires a fresh response bake, even if the ray index still fits.
+
+## Ray bundles
+
+Use `--bundles` for all three scenes or `--glass` for the optical bench.
+The other arguments follow the original command. This test renders and checks all three at 768 square and 256 spp.
+
+```sh
+cargo test --release -- render_bundles --ignored --nocapture
+```
+
+In each `*-bundles-strip.png`, read left to right. Full trace checks
+each object. Accelerated uses the existing diffuse field in the Cornell
+box, the original directional index in the gallery, or indexed secondary
+rays on the glass bench. Ray bundles includes building and classifying
+camera tiles, evaluating all the original samples, writing linear RGB
+and recording first-surface decisions. The log gives field and index
+setup separately. All comparisons check exact linear pixel equality
+against the accelerated method. The Cornell field still approximates
+diffuse bounce lighting. The two specular scenes also print the error
+against full search with the same optics and depth limit.
+
+A [volume](src/cpu/bundles/volume.rs) bounds positions and two directional
+slopes. Perspective starts with one eye and a cone. Orthographic starts
+with a box of origins and parallel directions. The builder splits
+uncertain 8 by 8 tiles into four children, carrying candidate masks
+down to individual pixels if needed. After a smooth room reflection
+a box enclosing the footprint and a reflected cone give the next mask.
+Rough and curved bounces can diverge immediately. The
+[projected index](src/cpu/bundles/projected.rs) intersects two masks,
+one for each transverse slope, using 1.5 MiB for 32 bins per axis.
+It may retain an object at incompatible depths in the two projections.
+An exact intersection test rejects those candidates.
+
+The fourth panel maps the first decision. Brightness within a class
+comes from the rendered image.
+
+| Colour | Counter | Work |
+| --- | --- | --- |
+| Grey | constant | Known sky or uniform emitter |
+| Teal | plane | Known plane, still sampled for lighting |
+| Blue | curved | Known sphere, still sampled for normals and depth |
+| Orange | searches | Unresolved, each sample searches for the first hit |
+
+These four sample counts add to width squared times spp. They do not
+include the separate secondary ray count. Bundle nodes and conservative
+object tests are counted separately. A shared reflected mask saves
+direction lookups but still requires per-ray intersection tests.
+
+## Glass bench
+
+`glass-indices.png` labels the nine cells of the same orthographic
+render shown in `glass-bundles-strip.png`. A repeating emissive test
+chart keeps the target, radius and distance identical. The upper left
+cell has the same index as air, so that interface disappears. The
+remaining indices are illustrative. The spheres can see each other.
+
+[Dielectric optics](src/shared/optics.rs) uses Snell refraction
+and unpolarised Fresnel power at each interface. The tracer follows
+both branches, including internal reflections. Inside a solid sphere
+the next interface is one chord away. The six-segment budget truncates
+long paths. Indices are constant across RGB, with no absorption,
+dispersion or caustics on diffuse receivers.
+
+## Closed meshes and participating media
+
+`--shells` draws a prism, cut gem, torus and twisted solid against the
+calibration chart. `--mesh FILE.ply` draws one imported model with large
+softboxes and an amber strip. Both use the same triangle and volume
+transport code. Example runs from the repository root follow.
+
+```sh
+cargo run --release -- --shells target/chordlight 768 256
+cargo run --release -- --mesh target/chordlight/bunny.ply target/chordlight 768 256
+```
+
+The full rendering tests are `render_shells` and `render_mesh`. The latter expects the optional scan at the path above.
+
+### Optional research input
+
+The Stanford Bunny scan is by the Stanford University Computer Graphics
+Laboratory. [Stanford's terms](https://graphics.stanford.edu/data/3Dscanrep/)
+allow research use and require permission for commercial use. Keep the
+model and renders out of game distribution. The original scan has five
+openings. [MeshLabXML's repaired version](https://github.com/3DLIRIOUS/MeshLabXML/blob/master/models/bunny.txt)
+has a filled chin and a flat base. Fetch it separately for a local
+research run. The renderer never downloads anything.
+
+```sh
+mkdir -p target/chordlight
+curl --fail --location 'https://raw.githubusercontent.com/3DLIRIOUS/MeshLabXML/master/models/bunny_flat(1Z).ply' -o target/chordlight/bunny.ply
+shasum -a 256 target/chordlight/bunny.ply
+```
+
+The tested 64,566 triangle file has SHA-256
+`3150e0e57a0740ad1de7ba70c19c22109b86905404dc84a262ea033890ec319a`.
+The small [reader](src/scene/models.rs) accepts Z-up binary
+little-endian PLY with LF headers, float XYZ and triangle lists with
+uchar counts and int indices. It fits the mesh to the view and checks
+indices, degeneracy, opposite edge pairs and positive signed volume.
+Use outward-wound closed solids without overlaps or self-intersections.
+Edge pairing alone cannot detect intersecting surfaces. A torus has a
+continuous surface around its hole. A missing triangle would leave the
+inside state ambiguous on a path that should have crossed that face.
+
+### Reading the two strips
+
+`mesh-strip.png` and `shells-strip.png` compare individual BVH searches
+and bundled clear glass, followed by pure absorption and then multiple
+scattering. Each panel times one CPU render. Setup, PNG writing and
+comparison are separate. The two clear panels must agree exactly in
+linear RGB. The small regression test checks all three materials against
+individual searches with the same random sequence.
+
+For the orthographic camera a beam's footprint on a planar facet is
+a parallelogram. [Project its two half-edges](src/scene/mesh.rs)
+and bound the three barycentric coordinates and hit distances. If all
+rays hit the same facet first, the normal is constant. The reflected
+rays stay parallel to each other, as do the refracted rays. Pass the
+projected footprint along both branches for up to three segments.
+Each sample still computes its own exact depth and radiance.
+
+At edges the builder splits camera tiles down to a pixel. Ambiguous
+beams keep up to eight candidate triangles in traversal order. Overflow
+uses the surface grid in the bundled renderer. The log's `primary_lists` is a subset of `searches`.
+`secondary_lists` and `shared_secondary` are disjoint subsets of
+`secondary`. Only the latter has a single known answer for that segment.
+All remaining secondary segments query the surface grid.
+
+The mesh experiment samples one Fresnel branch per hit at index 1.46
+and truncates paths reaching a sixth boundary. Facet normals stay flat.
+The [64 cubed field](src/scene/medium.rs) gives local extinction.
+Only path segments inside the surface consult it. Delta tracking samples
+free paths at the maximum rate and accepts collisions with probability
+equal to local rate divided by maximum rate. In the absorption control,
+the first accepted collision ends the path. In the scattering panel,
+each collision multiplies throughput by RGB albedo (0.63, 0.94, 0.85)
+and picks a new direction uniformly on the sphere. This discards the
+old beam plan. Light can enter and leave at different locations.
+The result has Monte Carlo noise and loses energy on long paths.
+
+### Restarting a ray after scattering
+
+The camera beam ceases to describe a path when a collision sends it
+in a random direction. The [surface grid](src/cpu/shells/grid.rs)
+lets it start again anywhere inside the normalised cube. The grid
+shares the medium's 64 by 64 by 64 coordinates. For each cell it
+lists the triangles touching the padded cell, in the same order as
+the reference BVH. A separating-axis test removes triangles whose
+bounding boxes reach the cell but whose surfaces miss it.
+
+Each cell also stores eight bytes, one for each combination of signs
+of the ray direction. A byte gives the side length in cells of the
+largest cube free of triangles extending from that cell in those
+directions. Zero means the cell has candidate triangles. The builder
+sweeps the grid once per octant. In a free cell, take one plus the
+smallest width among its seven forward neighbours. Their overlapping
+cubes cover everything except the starting cell. A scene boundary
+limits the width to one along its outward direction.
+
+For a free cube the ray can jump to its exit plane in one step.
+For an occupied cell the search accepts hits only through that
+cell's exit. Otherwise a facet seen a cell early can incorrectly win
+a depth tie at a shared edge. Triangle depths still come from the
+original ray. The log counts all searches through this grid as
+`grid_walks` and advances spanning cubes wider than one cell as
+`grid_jumps`.
+
+A surface-free cube can contain participating material. First find
+the exit surface, then sample the medium along the full segment,
+including any skipped cells. This keeps the reference's treatment of
+a failed exit and consumes the same random numbers. The grid stores
+geometry only and can be reused across changes to the medium or lights.
+Rebuild it when the mesh changes. The grid's reported memory excludes
+temporary construction buffers and the BVH, which still classifies beams.
+
+For the full scattering check, use the optional research mesh above and run
+
+```sh
+cargo test --release -- compare_scattering --ignored --nocapture
+```
+
+This times the same beam renderer twice per scene, first with BVH
+searches and then with grid searches. The test requires exact linear
+RGB equality, equal collision counts and equal secondary segment
+counts before writing `shells-scattering-strip.png` and
+`mesh-scattering-strip.png`. Grid setup is reported separately.
+
+## Reusing scattered light
+
+Use `--radiance` for the procedural shells or `--radiance --mesh FILE.ply`
+for a closed scan. Both accept the usual output directory, image size
+and sample count. The sample count sets both camera samples per pixel
+and launch directions per probe. The left panel of each
+`*-radiance-strip.png` traces every scatter. The right panel times
+the complete camera render using a precomputed field. The caption
+lists the separate field bake time. Both use the same surface grid,
+triangle normals, camera samples and material. The loader reads
+positions and indices. One normal per triangle directs both reflection
+and refraction, so faceted highlights can remain visible even in the
+absorption-only render.
+
+After an isotropic scattering event, the distribution of the outgoing
+direction is independent of the incoming ray. The [field](src/cpu/shells/radiance.rs)
+estimates mean continuation radiance for this distribution at shared
+corners of the medium's cells. Only surface-free interior cells qualify.
+The first oriented crossing from the cell centre distinguishes solid
+from air. A padded triangle touching the cell excludes the entire cell.
+In a thin feature the tracer can therefore continue all the way to
+escape or encounter an eligible scatter later.
+
+Each probe launches stratified directions on the sphere and follows
+the same stochastic walks as the reference, with one interface already
+consumed. Bin escaped RGB by the number of additional interfaces crossed.
+Prefix sums give the means for one through four remaining crossings,
+dividing by all launches including failed paths. A path with no crossing
+left cannot escape from inside. The camera follows ordinary paths up
+to an eligible collision, applies the current collision's albedo once,
+then interpolates eight probes at the appropriate budget. Clear rays
+and paths without a scatter never use the approximation.
+
+The field is independent of the camera. Rebuild after changes to
+geometry, lights, extinction, albedo, refractive index or depth limit.
+The stored RGB assumes isotropic scattering. Directional scattering
+would need more information. Interpolation introduces spatial bias
+and nearby pixels share probe noise. The reported bytes cover the
+retained address table, corner indices and RGB records. Construction
+scratch, surface grid, mesh and medium are separate.
+
+With the local research mesh, the two repeatable comparisons are
+
+```sh
+cargo test --release -- compare_radiance --ignored --nocapture
+cargo test --release -- radiance_accuracy --ignored --nocapture
+```
+
+The first command also writes `*-error-x4.png`, the absolute linear
+difference multiplied by four before display mapping. Both images
+contain sampling noise. The second compares both 256 spp estimates to
+an independent 8192 spp trace at one randomly chosen pixel in each
+8 by 8 tile of the same 768 square frame. The log reports linear RGB
+root mean square error and signed mean difference over all 9216 pixels.
+
+## Integrating and caching volume transfers
+
+Use `--transfer` or `--transfer --mesh FILE.ply` with the same optional
+arguments as `--radiance`. Each `*-transfer-strip.png` shows three CPU
+renders using one light bake. The panels time the existing first-scatter
+lookup, analytic integration and the same integration with reuse. Cache
+construction is inside the third timing. The field bake is separate.
+The previous rendering modes remain available for comparison.
+
+[Integration](src/cpu/shells/transfer.rs) walks a straight segment
+up to the actual mesh hit, splitting at voxel planes. Each cell has a
+constant extinction rate. Along the ray, the trilinear continuation
+light is a cubic in fractional distance u. For optical depth x, integrate
+each power from zero to one with weight x exp(-x u). Four exponential
+moments suffice. For thin cells a series avoids subtracting nearly
+equal terms. A transfer stores source RGB S and transmission T, with
+the collision albedo applied once to the accumulated source. Near and
+far transfers compose in order as (S1 + T1 S2, T1 T2).
+
+A gap is an interval without interior probes. Draw one exponential
+optical distance and consume it only in gaps. A collision there uses
+the transfer up to that gap, then continues in a fresh random direction.
+Survival through gaps is already sampled, so only the integrated cells
+contribute to T. Fresnel choices and the light bake are still sampled.
+Integration removes the random first collision in probed cells, but
+also visits every such cell and continues attenuated paths to surfaces
+where the previous estimator often stopped early.
+
+The [cache](src/cpu/shells/transfer/cache.rs) stores composed
+transfers for straight paths between mesh hits. Each record also holds
+the transfer preceding each gap. Reuse requires identical entry and
+exit triangles, direction and interface count. Both endpoints must lie
+within 1/16 of a voxel width of the stored endpoints. Nearby rays
+approximate the interior integral by the stored one and rescale gap
+lengths to their own chord. Each draws its own gap collision and uses
+its own geometry. The distance threshold limits displacement, with no
+guarantee on radiance error near a sharp change in extinction. More
+than ten gaps bypasses storage. Each active pixel has up to 48 records
+for its samples. Nothing survives a change of pixel or frame.
+
+For both scenes with the local research mesh, run
+
+```sh
+cargo test --release -- compare_transfers --ignored --nocapture
+cargo test --release -- radiance_accuracy --ignored --nocapture
+```
+
+The strip reports reuse error relative to integration across all pixels.
+The separate accuracy check compares all four estimators, including
+full tracing, to the same 8192 spp reference subset described above.
+
+Use `--orbit` with the same arguments for three orthographic views
+from the front and at 20 and 40 degrees around the vertical axis.
+The camera rotates in world space. The object, lights, extinction
+and scattered-light field remain fixed. The three frames share one
+bake. Every frame recomputes visibility and fills new per-pixel
+transfer caches. Unresolved camera rays starting outside the voxel
+cube use the BVH to find the first surface. This experiment checks
+view independence at discrete angles. It does not measure temporal
+stability, dynamic lights or GPU frame times.
+
+```sh
+cargo test --release -- orbit_bunny --ignored --nocapture
+```
+
+## GPU scattering and turntable
+
+Build the optional GPU renderer and open the local research mesh with
+
+```sh
+cargo build --release --features gpu
+target/release/chordlight --spin --mesh target/chordlight/bunny.ply
+```
+
+The default window is 768 logical pixels square. Rendering follows its
+physical pixel size, including 1536 square on a 2x display. The camera
+orbits once every 15 seconds. Use `--shells` without a local mesh to
+start on the faceted shapes. All window scenes use the mesh studio.
+
+| Key | Viewer |
+| --- | --- |
+| Tab / Shift+Tab | Cycle GPU, CPU transfer and scalar reference in either direction at the current angle |
+| Left / Right | Switch between the supplied mesh, faceted shapes and torus |
+| Space | Pause or resume the GPU orbit |
+| G | Enter the first-person arena or return to the same view |
+| Esc | Close the window |
+
+Each scene gets one bake at startup. For comparisons, the title reports
+which renderer is visible. The GPU holds the pose until the first
+full-resolution CPU pass arrives. The worker replaces that one-sample
+preview in bands using the requested sample count (default 256 spp).
+Switching away cancels work and preserves finished bands. Resuming
+the orbit or changing scene invalidates both stills. CPU comparisons
+can take a while at Retina resolution. A sample per CPU pixel is a
+camera path, distinct from the directions used to bake each probe.
+
+### Running independently of display refresh
+
+`target/release/chordlight --spin --shells --uncapped` removes the 60 fps
+application timer for orbit and play. The viewer requests Immediate
+presentation first, then Mailbox. If only FIFO is supported, presentation
+still waits for display refresh. The console prints the selected mode and
+the submission rate every two seconds. A 48 Hz screen still refreshes
+48 times per second. Immediate presentation can tear and uses more power.
+For GPU timing without presentation use the offscreen jobs below.
+
+### First-person arena
+
+From the repository root, build and open the viewer with the built-in
+models. No mesh download is needed.
+
+```sh
+cargo run --release --features gpu -- --spin --shells
+```
+
+After a release build you can also run
+`target/release/chordlight --spin --shells`. Press **G** to enter the
+arena. Kick all three gold balls into the amber goal. The illuminated
+ring marks the ball in reach, and the lights above the goal count scores.
+
+| Input | Action |
+| --- | --- |
+| WASD / left Shift | Move / sprint |
+| Mouse or arrow keys | Look around |
+| Space or left click | Kick in the direction you face. Look up to loft the ball. |
+| Tab | Pause and adjust Bounces or Balls. Drag either slider, or select with ↑/↓ and adjust with ←/→. Play or Tab resumes. |
+| M | Toggle mirrors on the four walls of the main court |
+| N / Shuffle | Restart with new light paths, ball positions, sizes and finishes |
+| R | Restart the current layout with the same count |
+| Esc | Release the pointer. Click to recapture, or press Esc again to exit. |
+| G | Return to the viewer at the same angle |
+
+Walk backwards from spawn with **S** through the cyan doorway to enter
+the [mirror room](src/game/mirrors.wgsl). Its ceiling, floor and walls
+reflect both rooms through the opening. Balls can roll through too.
+The Bounces slider sets the mirror limit for camera rays from 1 to 64
+(default 6). Secondary rays from balls and the court floor follow up to
+two mirror reflections. Each reflection absorbs some light. A path that
+reaches its limit ends with an estimate of the remaining sky light.
+
+The [arena](src/game/arena.rs) starts with 24 balls. The Balls slider spans
+3 to 96 slots including the three gold targets. Dragging preserves the
+score. Shuffling keeps the gold starting positions and resets the score.
+The starting layout has clear glass with refractive indices of 1.33,
+1.42, 1.52 and 1.76 alongside tinted glass, metal, luminous balls,
+frosted glass and jade. Frosted glass blends refraction with diffuse
+light. Jade estimates scattering along the refracted chord using coloured
+attenuation and light from both sides. It does not run the studio bake.
+
+Three [moving lights](src/game/lights.rs) per room follow seeded paths
+on the simulation clock. Each has a bright core inside a soft halo.
+The [shader](src/game/lights.wgsl) integrates each sphere's emission
+along a ray up to the next surface, including reflected and refracted
+views. Nearby surfaces receive approximate coloured light with the
+partition blocking it outside the doorway. Balls occlude the visible
+volumes but do not cast individual shadows from these lights.
+
+The [120 Hz simulation](src/game/mod.rs) handles gravity, wall bounces,
+ball collisions and contact with the player. [The arena shader](src/game/balls.wgsl)
+traces analytic sphere intersections and secondary rays for reflections
+and glass transmission. Contact shadows and the lighting of secondary
+hits are approximations. This is a separate interactive experiment.
+The mesh studio's static scattering bake and its timings apply only to
+the viewer.
+
+To compare reflection costs, run the fixed mirror-room view offscreen.
+
+```sh
+cargo test --release --features gpu -- mirror_cost --ignored --nocapture
+```
+
+The benchmark renders at 1536 × 1536 with 24 and 96 balls. It reports the
+median time from encoding to GPU completion over nine frames after two
+warmups per setting, excluding simulation and presentation.
+
+### Interpreting the timings
+
+The CPU bakes a static light field once with 256 directions per probe
+by default. Two depth passes locate the first straight chord at each
+pixel. The GPU integrates trilinearly filtered extinction at the
+midpoint of each voxel segment. The preview samples at optical depth
+ln(2) or at the chord midpoint, whichever comes first. The surface
+shader interpolates radiance and probe coverage together. Missing
+corners contribute their share of an inward vertex estimate, so crossing
+the last fully sampled cell keeps the lighting continuous. Short chords
+also fade toward this estimate. The shader adds a Fresnel reflection
+of the studio and approximate transmission. Very thin areas without a nearby probe fall back to studio
+light along the normal. This approximation can miss light through
+other layers and refraction and can show probe transitions in motion.
+The CPU reference still traces those paths.
+
+`--gpu` writes a diagnostic strip of only the scattered term. Pixels
+without an interior probe remain black there. The numerical comparison
+checks the GPU lookup against CPU interpolation at the same positions.
+It measures neither path tracing accuracy nor the accuracy of selecting
+one sample per chord. Run the two timing jobs separately with
+
+```sh
+cargo test --release --features gpu -- gpu_lookup --ignored --nocapture
+cargo test --release --features gpu -- gpu_preview --ignored --nocapture
+```
+
+The preview job writes 768 and 1536 pixel frames and strips. Each caption
+reports the median of nine submissions after two warmups, including CPU
+encoding, GPU execution and waiting for completion. The offscreen pass
+writes linear half-float colour. Display conversion, presentation,
+readback, PNG encoding and the one-time bake are outside those timings.

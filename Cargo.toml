@@ -1,0 +1,41 @@
+[package]
+name = "chordlight"
+description = "Light transport experiments in Rust with a real-time mirror arena"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[dependencies]
+ab_glyph = "0.2"
+glam = "0.33"
+png = "0.18"
+rayon = "1"
+
+# Keep the CPU renderer independent of the graphics stack by default.
+[features]
+gpu = ["dep:wgpu", "dep:bytemuck", "dep:half", "dep:pollster", "dep:winit"]
+
+[dependencies.wgpu]
+version = "30"
+features = ["naga-ir", "vulkan-portability"]
+optional = true
+
+[dependencies.bytemuck]
+version = "1"
+features = ["derive"]
+optional = true
+
+[dependencies.half]
+version = "2"
+optional = true
+
+[dependencies.pollster]
+version = "1"
+optional = true
+
+[dependencies.winit]
+version = "0.30"
+optional = true

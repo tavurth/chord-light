@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An illustrated study of reusing light transport across rays and frames, from a Cornell box to a real-time room of mirrors.">
+<title>Chordlight · Reusing Light Transport Across Rays and Frames</title>
+<link rel="stylesheet" href="report.css">
+</head>
+<body id="top">
+<a class="skip" href="#abstract">Skip to paper</a>
+<header>
+<nav aria-label="Publication">
+<a class="wordmark" href="#top">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.65">
+<circle cx="18" cy="18" r="15"/><path d="M3 18 27 6 20 33 3 18Z" stroke="#7ef0db"/><circle cx="27" cy="6" r="3" stroke="none" fill="#ffac8e"/></svg>
+Chordlight</a>
+<div><a href="#reproducing-the-experiments">Run it</a><a class="download" href="chordlight.pdf" download>Paper PDF ↓</a></div>
+</nav>
+<div class="hero">
+<div class="headline">
+<p class="tag">Rendering research &nbsp; / &nbsp; 01</p>
+<h1>Reusing light transport across <i>rays and frames</i></h1>
+<p class="author">Will Whitty <span>Independent Researcher</span></p>
+<a href="#abstract" class="start">Read the paper &nbsp; ↓</a>
+</div>
+<div class="experiment">
+<img id="room" src="figures/mirrors.png" alt="View into a neon mirror room with six bounces" width="768" height="768">
+<div class="controls">
+<div id="switches" role="group" aria-label="Mirror room comparison" hidden>
+<button aria-pressed="true" data-depth="6" data-image="mirrors">6 bounces</button>
+<button aria-pressed="false" data-depth="64" data-image="mirrors-64">64 bounces</button>
+</div>
+<noscript>6 bounces</noscript>
+<output id="timing" aria-live="polite"></output>
+</div>
+<p class="note">24 balls · Apple M4 Max · Offscreen timing at 1536 × 1536</p>
+</div>
+</div>
+</header>
+<main>
+<aside>
+<nav aria-label="Contents">
+<p class="tag">In this paper</p>
+<a href="#abstract">Abstract</a>
+<a href="#where-the-tree-ends">Diffuse light</a>
+<a href="#a-volume-of-rays">Ray bundles</a>
+<a href="#glass-and-closed-solids">Glass</a>
+<a href="#after-a-scattering-event">Scattering</a>
+<a href="#integrating-a-chord">Transfers</a>
+<a href="#what-survives-a-moving-camera">Moving camera</a>
+<a href="#a-room-that-changes-every-frame">Mirror room</a>
+<a href="#the-cost-of-another-reflection">Measurements</a>
+<a href="#reproducing-the-experiments">Reproduction</a>
+</nav>
+</aside>
+<article>
+%REPORT%
+</article>
+</main>
+<footer><a href="#top">Chordlight ↑</a><a href="chordlight.pdf">Open the PDF ↗</a></footer>
+<script>
+const room = document.querySelector('#room');
+const controls = document.querySelector('#switches');
+const timings = new Map(Array.from(document.querySelectorAll('#arena tbody tr'),
+  r => [r.cells[0].textContent, r.cells[1].textContent]));
+function show(button) {
+  const depth = button.dataset.depth;
+  room.src = 'figures/' + button.dataset.image + '.png';
+  room.alt = 'View into a neon mirror room with ' + depth + ' bounces';
+  document.querySelector('#timing').value = timings.get(depth) + ' ms';
+  for (const b of controls.children) b.setAttribute('aria-pressed', b === button);
+}
+for (const b of controls.children) b.addEventListener('click', () => show(b));
+show(controls.firstElementChild);
+controls.hidden = false;
+const chapters = Array.from(document.querySelectorAll('article > section'));
+function track() {
+  let current = chapters[0];
+  for (const chapter of chapters) if (chapter.getBoundingClientRect().top <= 100) current = chapter;
+  for (const item of document.querySelectorAll('aside a')) {
+    if (item.hash === '#' + current.id) item.setAttribute('aria-current','location');
+    else item.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('scroll',track,{passive:true});
+track();
+</script>
+</body>
+</html>

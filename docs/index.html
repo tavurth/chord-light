@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An illustrated study of reusing light transport across rays and frames, from a Cornell box to a real-time room of mirrors.">
+<title>Chordlight · Reusing Light Transport Across Rays and Frames</title>
+<link rel="stylesheet" href="report.css">
+</head>
+<body id="top">
+<a class="skip" href="#abstract">Skip to paper</a>
+<header>
+<nav aria-label="Publication">
+<a class="wordmark" href="#top">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.65">
+<circle cx="18" cy="18" r="15"/><path d="M3 18 27 6 20 33 3 18Z" stroke="#7ef0db"/><circle cx="27" cy="6" r="3" stroke="none" fill="#ffac8e"/></svg>
+Chordlight</a>
+<div><a href="#reproducing-the-experiments">Run it</a><a class="download" href="chordlight.pdf" download>Paper PDF ↓</a></div>
+</nav>
+<div class="hero">
+<div class="headline">
+<p class="tag">Rendering research &nbsp; / &nbsp; 01</p>
+<h1>Reusing light transport across <i>rays and frames</i></h1>
+<p class="author">Will Whitty <span>Independent Researcher</span></p>
+<a href="#abstract" class="start">Read the paper &nbsp; ↓</a>
+</div>
+<div class="experiment">
+<img id="room" src="figures/mirrors.png" alt="View into a neon mirror room with six bounces" width="768" height="768">
+<div class="controls">
+<div id="switches" role="group" aria-label="Mirror room comparison" hidden>
+<button aria-pressed="true" data-depth="6" data-image="mirrors">6 bounces</button>
+<button aria-pressed="false" data-depth="64" data-image="mirrors-64">64 bounces</button>
+</div>
+<noscript>6 bounces</noscript>
+<output id="timing" aria-live="polite"></output>
+</div>
+<p class="note">24 balls · Apple M4 Max · Offscreen timing at 1536 × 1536</p>
+</div>
+</div>
+</header>
+<main>
+<aside>
+<nav aria-label="Contents">
+<p class="tag">In this paper</p>
+<a href="#abstract">Abstract</a>
+<a href="#where-the-tree-ends">Diffuse light</a>
+<a href="#a-volume-of-rays">Ray bundles</a>
+<a href="#glass-and-closed-solids">Glass</a>
+<a href="#after-a-scattering-event">Scattering</a>
+<a href="#integrating-a-chord">Transfers</a>
+<a href="#what-survives-a-moving-camera">Moving camera</a>
+<a href="#a-room-that-changes-every-frame">Mirror room</a>
+<a href="#the-cost-of-another-reflection">Measurements</a>
+<a href="#reproducing-the-experiments">Reproduction</a>
+</nav>
+</aside>
+<article>
+<section id="abstract" class="level2">
+<h2>Abstract</h2>
+<p>What can two rays share before a renderer has to follow them separately? In a room with diffuse walls, they may share the light arriving at a surface. In a mirror they can share a list of objects that might be visible. Inside a translucent solid they can share an estimate of where light will go after scattering. Each kind of reuse has a different lifetime.</p>
+<p>Chordlight implements these choices alongside scalar references in Rust. At 768 × 768 pixels and 256 samples per pixel, a Cornell box requires 150,994,944 camera samples. Grouping rays leaves 2,322,176 first hits unresolved while preserving every sample of the accelerated renderer. The same strategy helps much less on glass, where the workload shifts to reflected and refracted paths.</p>
+<p>A separate GPU arena tests the opposite case. Lights and objects move while the camera walks between two rooms. With 24 balls and six mirror bounces, the measured median was 3.59 ms at 1536 × 1536 on an Apple M4 Max. That figure covers offscreen drawing through GPU completion. It excludes simulation and display.</p>
+<p><strong>Keywords</strong> · light transport, ray bundles, participating media, radiance caching, real-time rendering</p>
+<figure><div class="pair"><a href="figures/lights.png"><img src="figures/lights.png" alt="Jade and clear balls lit by orange and violet moving lights" loading="lazy"></a><a href="figures/mirrors.png"><img src="figures/mirrors.png" alt="Six reflections in the mirror room" loading="lazy"></a></div><figcaption><b>Fig. 01</b> Two views of the live experiment. The court opens into a room with six mirrored surfaces. Both use analytic sphere intersections.</figcaption></figure>
+</section>
+<section id="where-the-tree-ends" class="level2">
+<h2>Where the tree ends</h2>
+<p>The original idea was to describe empty space from the top down. A large cell could span most of a valley. Subdivide only where an obstacle changes which light paths are possible. If a parent already knows that a light is visible or blocked, every suitable child can inherit that answer. The renderer can then address the answers directly.</p>
+<p>The Cornell experiment tests this idea in a room with two rotated blocks, a mirror sphere and one area light. It starts with diffuse receivers spaced roughly 3 cm apart. For each occupied cube, the builder bounds the family of segments from its receivers to each of 64 lamp samples. It accepts a shared decision only when the bounds settle the whole family. Uncertain cases split or use individual visibility rays.</p>
+<figure><div class="strip"><a href="figures/base-strip.png"><img src="figures/base-strip.png" alt="Four Cornell box renders with different light transport methods" loading="lazy"></a></div><figcaption><b>Fig. 02</b> Cornell box. From left to right, direct light, scalar paths, the diffuse field and a one-sample field render. Compare the ceiling and the shadow under the short block.</figcaption></figure>
+<section id="a-lookup-still-needs-a-surface" class="level3">
+<h3>A lookup still needs a surface</h3>
+<p>The builder publishes a face directory and discards the tree. Each receiver has 256 directional links for up to six hits. A query interpolates four nearby values, excluding buried samples. Mirror views still trace their reflected rays. Interpolation and filtering soften some contact detail.</p>
+<p>In the initial pose, direct visibility took <strong>1.58 ms</strong> with inheritance and <strong>2.79 ms</strong> with individual segments. The masks matched. The complete field took <strong>39.88 ms</strong> to build for 25,757 receivers. Reading 65,536 <em>known</em> diffuse hits on one CPU thread took <strong>0.450 ms</strong>, including address calculation, interpolation and RGB writes.</p>
+<p>Generating a camera image adds visibility and sampling. At 256 samples per pixel the field took 265.44 ms against 3,384.94 ms for scalar paths, with linear RGB root mean square error (RMSE) of 0.01337. Moving the lamp cost 9.72 ms to update. Moving the block required a 34.23 ms rebuild. These are room measurements. Extending the hierarchy to a planet and its atmosphere remains open.</p>
+</section>
+</section>
+<section id="a-volume-of-rays" class="level2">
+<h2>A volume of rays</h2>
+<p>A ray needs three coordinates for its origin and two for its direction. The mirror gallery encodes direction as a face of a cube plus two slopes. The resulting five coordinates address a mask of possible hits. For 24 spheres and six tilted panels the mask fits in 32 bits. Each ray still tests surviving objects and chooses the closest hit.</p>
+<p>The camera groups samples into 8 × 8 pixel tiles. A perspective tile spans a cone from one eye. An orthographic tile spans parallel directions from an area. When the builder cannot prove one answer for a tile, it splits the tile into four, down to a single pixel if necessary. A flat mirror can preserve a bundle. Curvature and roughness usually break it apart.</p>
+<figure><div class="strip"><a href="figures/gallery-bundles-strip.png"><img src="figures/gallery-bundles-strip.png" alt="Mirrored spheres and a colour map of first hits" loading="lazy"></a></div><figcaption><b>Fig. 03</b> Gallery. The last panel shows the first decision. Teal marks a plane, blue a sphere, grey a constant result and orange an unresolved search.</figcaption></figure>
+<section id="what-the-bundles-saved" class="level3">
+<h3>What the bundles saved</h3>
+<div class="scroll"><table id="bundles"><caption>Render times in milliseconds and unresolved first hits</caption><thead><tr><th>Scene</th><th>Full (ms)</th><th>Control (ms)</th><th>Bundle (ms)</th><th>Unresolved</th></tr></thead><tbody><tr><td>Cornell</td><td>3306.35</td><td>264.11</td><td>161.26</td><td>2,322,176</td></tr><tr><td>Gallery</td><td>6642.94</td><td>2537.68</td><td>2270.58</td><td>3,449,344</td></tr><tr><td>Glass</td><td>2516.52</td><td>2202.75</td><td>2101.72</td><td>1,843,200</td></tr></tbody></table></div><a class="csv" href="bundles.csv" download>Download data · CSV ↓</a>
+<p>Each row covers 150,994,944 primary samples. Times are CPU milliseconds for one render per method, excluding field or index setup. The control uses the diffuse field or an index for secondary rays. The bundled column includes tile construction. All three bundled images matched their respective controls exactly in linear RGB. The Cornell control itself approximates indirect light.</p>
+<p>In the gallery the bundled tracer still processed 420 million secondary segments. In glass it processed 925 million. Eliminating most first-hit searches has a modest effect when later intersections dominate. The first useful measurement is the work remaining after a shared decision.</p>
+</section>
+</section>
+<section id="glass-and-closed-solids" class="level2">
+<h2>Glass and closed solids</h2>
+<p>The optical bench repeats the same chart behind nine equal spheres. Only the refractive index changes, from 1.00 to 2.42. At the upper left, light passes between two media with the same index. The interface disappears. Further along the chart, increasing the index bends the pattern and strengthens the reflected image.</p>
+<figure><div class="chart"><a href="figures/glass-indices.png"><img src="figures/glass-indices.png" alt="Grid of nine glass spheres from index 1.00 to 2.42" loading="lazy"></a></div><figcaption><b>Fig. 04</b> The nine-index bench uses an orthographic camera. The chart, sphere radius and viewing distance stay fixed.</figcaption></figure>
+<p>The sphere tracer uses Snell refraction and unpolarised Fresnel power. It follows both branches, including internal reflections. Inside a sphere the next boundary lies one chord away. The six-segment limit truncates longer paths. The model omits dispersion and caustics on diffuse receivers.</p>
+<section id="from-spheres-to-triangles" class="level3">
+<h3>From spheres to triangles</h3>
+<p>On a planar triangle, parallel rays in a beam project to a parallelogram. Bounds on barycentric coordinates and distance can prove that the whole footprint hits that triangle first. An unresolved beam keeps a short candidate list or falls back to a general search.</p>
+<p>The mesh tracer samples one Fresnel branch per hit. A closed, outward-wound mesh makes entry and exit meaningful. A hole can leave a path inside forever. Pairing opposite edges catches open boundaries, although it cannot rule out self-intersections. Facet normals stay flat, so a sharp highlight can be a property of the mesh.</p>
+</section>
+</section>
+<section id="after-a-scattering-event" class="level2">
+<h2>After a scattering event</h2>
+<p>A collision inside a translucent object picks a fresh direction. The original camera cone no longer bounds the path. Two independent structures help here. One describes where a surface can occur. The other estimates how much radiance remains after a collision.</p>
+<figure><div class="strip"><a href="figures/shells-strip.png"><img src="figures/shells-strip.png" alt="Faceted solids with glass, absorption and scattering" loading="lazy"></a></div><figcaption><b>Fig. 05</b> Procedural shells. The first two views compare clear glass with individual and bundled searches. Absorption darkens the third. Multiple scattering returns coloured light in the fourth.</figcaption></figure>
+<section id="skipping-empty-geometry" class="level3">
+<h3>Skipping empty geometry</h3>
+<p>A 64 × 64 × 64 surface grid stores triangle candidates. For each of eight direction octants a cell also records the largest surface-free cube starting there. A ray can jump to the exit of that cube. It must still account for the medium along the full distance. A cube may contain no triangles and still absorb nearly all incoming light.</p>
+<p>In the reference, delta tracking samples candidate collisions at the maximum extinction rate and accepts them in proportion to the local rate. The absorption control stops at the first collision. The scattering model multiplies throughput by RGB albedo (0.63, 0.94, 0.85) and chooses a direction uniformly on the sphere.</p>
+</section>
+<section id="sharing-the-continuation" class="level3">
+<h3>Sharing the continuation</h3>
+<p>Isotropic scattering makes the new direction independent of the old one. The bake samples that distribution at corners of fully interior cells. It groups escaping light by the remaining interface budget. At an eligible collision the renderer applies albedo once, interpolates eight probes and stops tracing that continuation. Thin features can have no eligible probes. There the ordinary walk continues.</p>
+<p>The field survives camera motion. Changes to geometry, lights, the medium, the refractive index or the path budget invalidate it. Spatial interpolation introduces bias and nearby pixels share noise. Directional scattering would need a representation that retains angle.</p>
+</section>
+</section>
+<section id="integrating-a-chord" class="level2">
+<h2>Integrating a chord</h2>
+<p>Within a voxel the extinction rate is constant. A trilinear radiance field restricted to a straight line is a cubic polynomial. With fractional distance <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>u</mi><annotation encoding="application/x-tex">u</annotation></semantics></math> and optical depth <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>, the four moments below suffice to integrate the source. The second equation joins intervals in ray order.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>M</mi><mi>k</mi></msub><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo stretchy="false" form="postfix">)</mo><mo>=</mo><msubsup><mo>∫</mo><mn>0</mn><mn>1</mn></msubsup><msup><mi>u</mi><mi>k</mi></msup><mi>x</mi><msup><mi>e</mi><mrow><mi>−</mi><mi>x</mi><mi>u</mi></mrow></msup><mspace width="0.167em"></mspace><mi>d</mi><mi>u</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>k</mi><mo>=</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>,</mo><mn>2</mn><mo>,</mo><mn>3</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">M_k(x)=\int_0^1 u^k x e^{-xu}\,du,\qquad k=0,1,2,3.</annotation></semantics></math></p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><msub><mi>S</mi><mn>1</mn></msub><mo>,</mo><msub><mi>T</mi><mn>1</mn></msub><mo stretchy="false" form="postfix">)</mo><mo>∘</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>S</mi><mn>2</mn></msub><mo>,</mo><msub><mi>T</mi><mn>2</mn></msub><mo stretchy="false" form="postfix">)</mo><mo>=</mo><mo stretchy="false" form="prefix">(</mo><msub><mi>S</mi><mn>1</mn></msub><mo>+</mo><msub><mi>T</mi><mn>1</mn></msub><msub><mi>S</mi><mn>2</mn></msub><mo>,</mo><mspace width="0.222em"></mspace><msub><mi>T</mi><mn>1</mn></msub><msub><mi>T</mi><mn>2</mn></msub><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">(S_1,T_1)\circ(S_2,T_2)=(S_1+T_1 S_2,\ T_1 T_2).</annotation></semantics></math></p>
+<p>Here <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math> is emitted or scattered RGB and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math> is transmission. Gaps in probe coverage use stochastic collisions. Each active pixel may cache up to 48 transfers. Reuse requires matching faces, direction and interface count, with both endpoints within 1/16 of a voxel width. The cache expires after each pixel. Sharp changes in extinction can introduce error.</p>
+<figure><div class="strip"><a href="figures/shells-transfer-strip.png"><img src="figures/shells-transfer-strip.png" alt="Three estimators of volume lighting side by side" loading="lazy"></a></div><figcaption><b>Fig. 06</b> The same baked field drives three CPU estimators. The timings include the per-pixel cache where used. The shared bake took 461.28 ms.</figcaption></figure>
+<div class="scroll"><table id="transfer"><caption>Time and error for the procedural shells</caption><thead><tr><th>Estimator</th><th>Render (ms)</th><th>Linear RMSE</th><th>Mean bias</th></tr></thead><tbody><tr><td>First scatter</td><td>1995.52</td><td>0.019326</td><td>+0.000054</td></tr><tr><td>Integration</td><td>7175.11</td><td>0.012715</td><td>-0.000230</td></tr><tr><td>Transfer reuse</td><td>5744.41</td><td>0.012706</td><td>-0.000256</td></tr></tbody></table></div><a class="csv" href="transfer.csv" download>Download data · CSV ↓</a>
+<p>Times cover the full 768 × 768 procedural scene at 256 samples per pixel. Linear RGB RMSE compares 9,216 sampled pixels with an independent 8,192-sample reference. The ordinary 256-sample random walk scored 0.03120 on that subset. A finite reference still contains noise.</p>
+<p>Integration reduced sampling noise while increasing work. The renderer visits each crossed cell and continues to a surface where a sampled walk might have stopped. Reuse recovered some of that cost. First-scatter lookup remained fastest on this scene.</p>
+</section>
+<section id="what-survives-a-moving-camera" class="level2">
+<h2>What survives a moving camera</h2>
+<p>For a fixed gallery view, bake one RGB response per pixel for each of four lighting circuits. Changing a circuit’s colour or power requires four component-wise products and a sum per pixel in linear light. At 768 × 768 the responses occupy about 27 MiB. A dusk update took a median <strong>0.269 ms</strong> after a <strong>2,692 ms</strong> bake. The mean absolute difference from a fresh trace was below 0.00000008. A camera move invalidates these responses.</p>
+<p>The mesh preview takes a different approach. It keeps the light field in object space. Front and back depth passes locate a straight chord. The shader integrates extinction along that chord and samples continuation radiance at optical depth <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">ln</mi><mo>&#8289;</mo></mrow><mn>2</mn></mrow><annotation encoding="application/x-tex">\ln 2</annotation></semantics></math> or the chord midpoint, whichever comes first.</p>
+<figure><div class="pair"><a href="figures/Facets.png"><img src="figures/Facets.png" alt="Faceted translucent meshes" loading="lazy"></a><a href="figures/Torus.png"><img src="figures/Torus.png" alt="Translucent torus" loading="lazy"></a></div><figcaption><b>Fig. 07</b> Built-in meshes in the GPU turntable. The surface and the view change while the interior samples stay in object space.</figcaption></figure>
+<section id="coverage-at-sharp-edges" class="level3">
+<h3>Coverage at sharp edges</h3>
+<p>At a corner, several neighbours of a trilinear lookup may lie outside the solid. The preview interpolates premultiplied radiance and coverage together. An inward vertex estimate supplies the missing weight. This softens the step at the last fully sampled voxel. The diagnostic mode keeps missing probes black so they remain countable.</p>
+<p>In three offscreen views of a separate 64,566-triangle research mesh, the preview took 1.02 to 1.10 ms at 768 square and 1.62 to 2.57 ms at 1536 square. These medians exclude the bake and presentation. The preview approximates transmission and can miss other layers or bent paths. The CPU reference follows those paths. Three poses cannot establish temporal stability.</p>
+</section>
+</section>
+<section id="a-room-that-changes-every-frame" class="level2">
+<h2>A room that changes every frame</h2>
+<p>The live arena moves the lights and the balls. A fixed image response would expire each frame. Instead the shader intersects rays with spheres and room planes and follows successive mirror reflections. The court has a goal. Walk backwards through the cyan doorway and the floor, ceiling and all four walls become mirrors.</p>
+<figure><div class="pair"><a href="figures/mirrors.png"><img src="figures/mirrors.png" alt="Six reflections in the mirror room" loading="lazy"></a><a href="figures/mirrors-64.png"><img src="figures/mirrors-64.png" alt="The same mirror room with 64 reflections" loading="lazy"></a></div><figcaption><b>Fig. 08</b> One camera pose with 24 balls. Six bounces on the left and 64 on the right. The extra depth is most visible between the repeated luminous frames.</figcaption></figure>
+<section id="moving-volumes" class="level3">
+<h3>Moving volumes</h3>
+<p>Each room has three moving spheres of light with a bright core and a soft halo. Along each visible ray segment the shader integrates a radial density proportional to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msup><mi>r</mi><mn>2</mn></msup><msup><mo stretchy="false" form="postfix">)</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">(1-r^2)^2</annotation></semantics></math> inside the unit sphere. Clipping the chord at the next hit keeps a foreground ball in front of the glow. Reflection and transmission rays sample the same moving volumes.</p>
+<p>The shader estimates coloured spill on nearby surfaces and checks the partition at the door. Individual balls do not cast shadows from each moving light. Clear balls in the starting layout use indices 1.33, 1.42, 1.52 and 1.76. Frosted glass blends a diffuse response with transmission. Jade approximates scattering from chord length and lighting at both ends.</p>
+</section>
+<section id="choosing-a-stopping-point" class="level3">
+<h3>Choosing a stopping point</h3>
+<p>The camera follows up to 64 mirror bounces. Secondary rays from balls and the polished court floor follow at most two. Each mirror absorbs a fraction of the light. At the limit the shader estimates the remaining illumination from the sky. A ray hitting an ordinary surface can finish earlier. The limit controls the longest path, while the view determines how many pixels pay for it.</p>
+</section>
+</section>
+<section id="the-cost-of-another-reflection" class="level2">
+<h2>The cost of another reflection</h2>
+<div class="scroll"><table id="arena"><caption>Mirror room median time per frame in milliseconds</caption><thead><tr><th>Mirror bounces</th><th>24 balls (ms)</th><th>96 balls (ms)</th></tr></thead><tbody><tr><td>1</td><td>2.003</td><td>3.621</td></tr><tr><td>6</td><td>3.593</td><td>8.862</td></tr><tr><td>12</td><td>4.632</td><td>13.468</td></tr><tr><td>24</td><td>7.610</td><td>18.686</td></tr><tr><td>64</td><td>12.975</td><td>23.377</td></tr></tbody></table></div><a class="csv" href="arena.csv" download>Download data · CSV ↓</a>
+<p>The measurements use the same mirror-room camera at 1536 × 1536 on an Apple M4 Max with Metal. For each setting, two warmup draws precede nine timed draws. The table gives the median wall time from CPU encoding to GPU completion with the simulation held still. The numbers exclude presentation, input, physics, image readback and PNG encoding.</p>
+<p>At 48 Hz one refresh takes 20.83 ms. In this pose the 96-ball case took 18.69 ms at 24 bounces and 23.38 ms at 64. The first leaves little room for other work and the second exceeds a refresh period. A faster offscreen draw does not increase the panel’s refresh rate. The viewer can request uncapped presentation, subject to platform support.</p>
+<figure><div class="pair"><a href="figures/game.png"><img src="figures/game.png" alt="A gold ball lined up with the goal" loading="lazy"></a><a href="figures/slider.png"><img src="figures/slider.png" alt="Arena settings showing bounces and ball count" loading="lazy"></a></div><figcaption><b>Fig. 09</b> The opening kick and the settings panel. The sliders change the ball count and the camera ray limit independently.</figcaption></figure>
+<section id="choosing-what-to-reuse" class="level3">
+<h3>Choosing what to reuse</h3>
+<p>Start with the quantity that stays fixed. For a lighting edit in a fixed view, cache circuit responses. For camera motion around a static medium, cache the continuation in object space. For a moving mirror room, trace the changing segments directly. A useful next experiment would hold the camera path fixed and measure error over time as a moving emitter invalidates parts of the field.</p>
+</section>
+</section>
+<section id="reproducing-the-experiments" class="level2">
+<h2>Reproducing the experiments</h2>
+<p>The standalone package is <strong>chordlight</strong>. Its built-in scenes require no model downloads. Run these commands from the repository root with Rust and Cargo installed. A comparison strip needs a system TrueType font. Set <code>CORNELL_FONT</code> to a font path if automatic discovery fails.</p>
+<pre class="sh"><code>cargo test --locked --release
+cargo test --locked --release --features gpu
+cargo run --release -- --compare target/chordlight 768 256
+cargo run --release -- --bundles target/chordlight 768 256
+cargo run --release -- --transfer --shells target/chordlight 768 256
+cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
+<p>For the fixed-pose timing, run the following test on its own. To save the offscreen views, substitute <code>viewer_frames</code> for <code>mirror_cost</code>.</p>
+<pre class="sh"><code>cargo test --release --features gpu mirror_cost -- --ignored --nocapture</code></pre>
+<section id="at-the-keyboard" class="level3">
+<h3>At the keyboard</h3>
+<p>In the viewer, use Left and Right to select a mesh. Space pauses the orbit. Tab cycles the GPU preview, CPU transfer and scalar reference. Press <strong>G</strong> to play. Move with WASD, sprint with Shift, aim with the mouse and kick with Space or a click. Back up with <strong>S</strong> to enter the mirror room. <strong>M</strong> toggles mirrored court walls.</p>
+<p>In the arena, <strong>Tab</strong> pauses play. Drag the sliders or use Up and Down to select and Left and Right to adjust. <strong>R</strong> replays a layout. <strong>N</strong> shuffles the extra balls and light paths. <strong>G</strong> returns to the viewer.</p>
+</section>
+<section id="source-and-scope" class="level3">
+<h3>Source and scope</h3>
+<p>The source tree separates scene descriptions, shared sampling, reference paths, CPU methods, GPU passes, benchmarks, the window and the game. The repository README maps experiments to files and gives the optional closed PLY workflow. The Stanford Bunny is credited to the Stanford University Computer Graphics Laboratory. The scan and its renders are excluded from this distribution.</p>
+<p>This report records the experiments developed in Cascade through commit <code>7d4a29d4</code>. CPU comparisons come from separate runs of the individual experiments. Compare columns within a run. Each uses finite sampling and bounded paths. The static field, turntable and arena answer distinct questions and have different error sources.</p>
+</section>
+</section>
+
+</article>
+</main>
+<footer><a href="#top">Chordlight ↑</a><a href="chordlight.pdf">Open the PDF ↗</a></footer>
+<script>
+const room = document.querySelector('#room');
+const controls = document.querySelector('#switches');
+const timings = new Map(Array.from(document.querySelectorAll('#arena tbody tr'),
+  r => [r.cells[0].textContent, r.cells[1].textContent]));
+function show(button) {
+  const depth = button.dataset.depth;
+  room.src = 'figures/' + button.dataset.image + '.png';
+  room.alt = 'View into a neon mirror room with ' + depth + ' bounces';
+  document.querySelector('#timing').value = timings.get(depth) + ' ms';
+  for (const b of controls.children) b.setAttribute('aria-pressed', b === button);
+}
+for (const b of controls.children) b.addEventListener('click', () => show(b));
+show(controls.firstElementChild);
+controls.hidden = false;
+const chapters = Array.from(document.querySelectorAll('article > section'));
+function track() {
+  let current = chapters[0];
+  for (const chapter of chapters) if (chapter.getBoundingClientRect().top <= 100) current = chapter;
+  for (const item of document.querySelectorAll('aside a')) {
+    if (item.hash === '#' + current.id) item.setAttribute('aria-current','location');
+    else item.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('scroll',track,{passive:true});
+track();
+</script>
+</body>
+</html>

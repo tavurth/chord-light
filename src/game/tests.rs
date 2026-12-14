@@ -1,0 +1,233 @@
+use super::*;
+
+#[test]
+fn kick_goal_and_reset() {
+    let mut game = Game::default();
+    game.key(KeyCode::Space, true);
+    assert!(game.balls[0].v.y > 0.);
+    for _ in 0..120 {
+        game.advance(STEP);
+    }
+    assert_eq!(game.score(), 1);
+    game.key(KeyCode::KeyR, true);
+    assert_eq!(game.score(), 0);
+    game.key(KeyCode::KeyD, true);
+    for _ in 0..240 {
+        game.advance(STEP);
+    }
+    assert!((game.player.eye.x - (BOUNDS.x - Player::RADIUS)).abs() < 0.001);
+}
+
+#[test]
+fn balls_bounce_off_rails_and_transfer_momentum() {
+    let mut g = Game::default();
+    let r = g.balls[0].radius;
+    g.balls[0].p = Vec3::new(4., r, r - BOUNDS.z);
+    g.balls[0].v = Vec3::NEG_Z;
+    g.step();
+    assert!(g.balls[0].v.z > 0.);
+    assert_eq!(g.score(), 0);
+    let mut a = Ball::new(0., 0., 0.07, Finish::Gold);
+    let mut b = Ball::new(0.13, 0., 0.07, Finish::Gold);
+    a.v = Vec3::X;
+    a.collide(&mut b);
+    assert!(b.v.x > 0.8);
+    assert!((a.v.x + b.v.x - 1.).abs() < 0.001);
+}
+
+#[test]
+fn movement_follows_yaw_and_input_releases() {
+    let mut game = Game::default();
+    game.look((std::f64::consts::FRAC_PI_2 / 0.0025, -1e5));
+    assert!(game.player.forward().y < 1.);
+    assert_eq!(game.target(), None);
+    game.key(KeyCode::KeyW, true);
+    game.advance(0.1);
+    assert!(game.player.eye.x > 0.1);
+    let pos = game.player.eye;
+    game.release();
+    game.advance(0.1);
+    assert_eq!(game.player.eye, pos);
+}
+
+#[test]
+fn kick_keeps_the_rest_of_the_court_in_bounds() {
+    let mut game = Game::default();
+    game.kick();
+    for _ in 0..600 {
+        game.step();
+        for b in game.balls.iter().filter(|b| b.radius > 0.) {
+            assert!(b.p.y >= b.radius && inside_room(b));
+        }
+    }
+}
+
+#[test]
+fn slider_respects_scale_targets_and_drag_release() {
+    let mut g = Game::default();
+    g.panel.open = true;
+    g.cursor(416., 1268., 1536);
+    g.click(true);
+    assert_eq!(g.balls.len(), arena::MIN);
+    assert!(g.balls.iter().all(|b| matches!(b.finish, Finish::Gold)));
+    g.cursor(1490., 1330., 1536);
+    assert_eq!(g.balls.len(), arena::MAX);
+    g.click(false);
+    g.cursor(416., 1268., 1536);
+    assert_eq!(g.balls.len(), arena::MAX);
+    let original = g.balls[4].p;
+    g.key(KeyCode::KeyN, true);
+    assert_ne!(g.balls[4].p, original);
+    for (i, b) in g.balls.iter().enumerate() {
+        assert!(inside_room(b));
+        for other in &g.balls[..i] {
+            assert!(other.p.distance(b.p) >= other.radius + b.radius);
+        }
+    }
+    let shuffled = g.balls[4].p;
+    g.key(KeyCode::KeyR, true);
+    assert_eq!(g.balls[4].p, shuffled);
+    assert_eq!(g.balls.len(), arena::MAX);
+}
+
+fn inside_room(b: &Ball) -> bool {
+    let offset = if b.p.z > BOUNDS.z { 2. * BOUNDS.z } else { 0. };
+    (b.p - Vec3::Z * offset).abs().cmple(BOUNDS - Vec3::splat(b.radius)).all()
+}
+
+#[test]
+fn mirror_room_door_passes_players_and_balls_but_the_wall_stops_both() {
+    for (x, pass) in [(0., true), (GOAL + 0.2, false)] {
+        let mut game = Game::default();
+        game.player.eye.x = x;
+        game.key(KeyCode::KeyS, true);
+        for _ in 0..120 {
+            game.step();
+        }
+        assert_eq!(game.player.eye.z > BOUNDS.z, pass);
+        let mut b = Ball::new(x, BOUNDS.z - 0.5, 0.42, Finish::Gold);
+        b.v = Vec3::Z * 8.;
+        for _ in 0..30 {
+            let z = b.p.z;
+            b.integrate(STEP);
+            b.contain(BOUNDS, STEP, z);
+        }
+        assert_eq!(b.p.z > BOUNDS.z, pass);
+        assert_eq!(b.v.z > 0., pass);
+    }
+}
+
+#[test]
+fn mirror_slider_tracks_its_own_drag_and_preserves_the_scene() {
+    let mut g = Game::default();
+    g.panel.open = true;
+    let eye = g.player.eye;
+    let positions: Vec<_> = g.balls.iter().map(|b| b.p).collect();
+    assert_eq!(g.bounces, 6);
+    g.cursor(416., 1080., 1536);
+    g.click(true);
+    assert_eq!(g.bounces, 1);
+    g.cursor(1200., 1268., 1536);
+    g.click(false);
+    g.cursor(416., 1080., 1536);
+    g.key(KeyCode::ArrowRight, true);
+    assert_eq!(g.bounces, MAX_BOUNCES);
+    g.key(KeyCode::ArrowLeft, true);
+    assert_eq!(g.bounces, MAX_BOUNCES - 1);
+    assert_eq!(g.player.eye, eye);
+    assert!(g.balls.iter().map(|b| b.p).eq(positions));
+    g.key(KeyCode::ArrowDown, true);
+    g.key(KeyCode::ArrowLeft, true);
+    assert_eq!(g.balls.len(), DEFAULT - 1);
+    g.key(KeyCode::KeyN, true);
+    assert_eq!(g.bounces, MAX_BOUNCES - 1);
+    g.key(KeyCode::ArrowUp, true);
+    g.key(KeyCode::ArrowRight, true);
+    assert_eq!(g.bounces, MAX_BOUNCES);
+}
+
+#[test]
+#[ignore = "requires a GPU, times a fixed pose without presentation"]
+fn mirror_cost() {
+    let timer = crate::gpu::Timer::new().unwrap();
+    let (device, queue) = (&timer.device, &timer.queue);
+    let size = 1536;
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let target = texture.create_view(&Default::default());
+    let court = Court::new(device, format);
+    let mut g = Game::default();
+    g.look((std::f64::consts::PI / 0.0025, -60.));
+    g.key(KeyCode::KeyW, true);
+    for _ in 0..12 {
+        g.advance(0.1);
+    }
+    g.release();
+    assert!(g.player.eye.z > BOUNDS.z);
+    for count in [DEFAULT, arena::MAX] {
+        arena::resize(&mut g.balls, count, g.player.eye, g.seed);
+        for depth in [1, 6, 12, 24, MAX_BOUNCES] {
+            g.bounces = depth;
+            let mut times = [0.; 11];
+            for t in &mut times {
+                let start = std::time::Instant::now();
+                court.draw(device, queue, &target, size, &g);
+                device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+                *t = start.elapsed().as_secs_f64() * 1e3;
+            }
+            let samples = &mut times[2..];
+            samples.sort_by(f64::total_cmp);
+            println!("{size} square, {count} balls, {depth} bounces, median {:.3} ms", samples[samples.len() / 2]);
+        }
+    }
+}
+
+#[test]
+fn floating_lights_move_with_play_and_replay_from_the_seed() {
+    let mut game = Game::default();
+    let initial = lights::sample(game.seed, game.ticks);
+    game.advance(0.1);
+    let moved = lights::sample(game.seed, game.ticks);
+    assert_ne!(initial, moved);
+    game.panel.open = true;
+    game.advance(0.1);
+    assert_eq!(moved, lights::sample(game.seed, game.ticks));
+    game.key(KeyCode::KeyR, true);
+    assert_eq!(initial, lights::sample(game.seed, game.ticks));
+    game.key(KeyCode::KeyN, true);
+    assert_ne!(initial, lights::sample(game.seed, game.ticks));
+    for seed in 0..8 {
+        for t in (0..7200).step_by(41) {
+            for (i, (p, r, _)) in lights::sample(seed, t).into_iter().enumerate() {
+                let z = if i < lights::COUNT / 2 { 0. } else { 2. * BOUNDS.z };
+                assert!(p.x.abs() + r <= BOUNDS.x && (p.z - z).abs() + r <= BOUNDS.z);
+                assert!(p.y >= r && p.y + r <= BOUNDS.y);
+            }
+        }
+    }
+}
+
+#[test]
+fn opening_has_jade_and_multiple_clear_indices() {
+    let balls = arena::balls(DEFAULT, 0);
+    let mut indices = Vec::new();
+    for b in &balls {
+        if let Finish::Glass(tint, index) = b.finish {
+            assert!((1.0..2.0).contains(&index));
+            if tint == Vec3::ONE && !indices.contains(&index) {
+                indices.push(index);
+            }
+        }
+    }
+    assert!(indices.len() >= 3);
+    assert!(balls.iter().any(|b| matches!(b.finish, Finish::Jade(_))));
+}
