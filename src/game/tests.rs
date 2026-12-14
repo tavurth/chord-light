@@ -173,20 +173,39 @@ fn mirror_cost() {
     }
     g.release();
     assert!(g.player.eye.z > BOUNDS.z);
-    for count in [DEFAULT, arena::MAX] {
-        arena::resize(&mut g.balls, count, g.player.eye, g.seed);
-        for depth in [1, 6, 12, 24, MAX_BOUNCES] {
-            g.bounces = depth;
-            let mut times = [0.; 11];
-            for t in &mut times {
+    // Keep the same pose, lights and starting 24 balls. Zero balls is a
+    // measurement control, outside the playable range of the slider.
+    let original = g.balls.clone();
+    let mut crowded = original.clone();
+    arena::resize(&mut crowded, arena::MAX, g.player.eye, g.seed);
+    let scenes = [Vec::new(), original, crowded];
+    let depths = [1, 6, 12, 24, MAX_BOUNCES];
+    let mut times = [[[0.; 11]; 3]; 5];
+    // Rotate order between rounds so no setting always has a cold start.
+    for round in 0..11 {
+        for d in 0..depths.len() {
+            let i = (round + d) % depths.len();
+            g.bounces = depths[i];
+            for j in 0..scenes.len() {
+                let k = (round + j) % scenes.len();
+                g.balls.clone_from(&scenes[k]);
                 let start = std::time::Instant::now();
                 court.draw(device, queue, &target, size, &g);
                 device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-                *t = start.elapsed().as_secs_f64() * 1e3;
+                times[i][k][round] = start.elapsed().as_secs_f64() * 1e3;
             }
-            let samples = &mut times[2..];
+        }
+    }
+    for (d, depth) in depths.iter().enumerate() {
+        for (k, scene) in scenes.iter().enumerate() {
+            let mut samples = times[d][k][2..].to_vec();
             samples.sort_by(f64::total_cmp);
-            println!("{size} square, {count} balls, {depth} bounces, median {:.3} ms", samples[samples.len() / 2]);
+            println!(
+                "{size} square, {} balls, {depth} bounces, median {:.3} ms, samples {:.3?}",
+                scene.len(),
+                samples[4],
+                &times[d][k][2..]
+            );
         }
     }
 }

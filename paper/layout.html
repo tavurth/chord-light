@@ -10,6 +10,7 @@
 <body id="top">
 <a class="skip" href="#abstract">Skip to paper</a>
 <header>
+<div id="cover">
 <nav aria-label="Publication">
 <a class="wordmark" href="#top">
 <svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.65">
@@ -19,12 +20,19 @@ Chordlight</a>
 </nav>
 <div class="hero">
 <div class="headline">
-<p class="tag">Rendering research &nbsp; / &nbsp; 01</p>
+<p class="tag">An interactive rendering study</p>
 <h1>Reusing light transport across <i>rays and frames</i></h1>
 <p class="author">Will Whitty <span>Independent Researcher</span></p>
-<a href="#abstract" class="start">Read the paper &nbsp; ↓</a>
+<div class="actions"><button id="launch" hidden>▶ &nbsp; Play arena</button>
+<a href="#abstract" class="start">Read the paper &nbsp; ↓</a></div>
+<div class="fallback" id="fallback" role="status">
+<strong id="notice">Enable JavaScript and WebGPU to play.</strong>
+<p>Try a WebGPU-enabled browser such as Chrome, Edge or Safari. Or run this from a local clone and press <kbd>G</kbd>.</p>
+<code>cargo run --release --features gpu -- --spin --shells</code>
+</div>
 </div>
 <div class="experiment">
+<div id="comparison">
 <img id="room" src="figures/mirrors.png" alt="View into a neon mirror room with six bounces" width="768" height="768">
 <div class="controls">
 <div id="switches" role="group" aria-label="Mirror room comparison" hidden>
@@ -34,7 +42,27 @@ Chordlight</a>
 <noscript>6 bounces</noscript>
 <output id="timing" aria-live="polite"></output>
 </div>
-<p class="note">24 balls · Apple M4 Max · Offscreen timing at 1536 × 1536</p>
+<p class="note">24 balls · M4 Max · Native offscreen draw at 1536 × 1536</p>
+</div>
+</div>
+</div>
+</div>
+<div id="player" hidden>
+<div class="controls"><span id="score" aria-live="polite">Gold 0 / 3</span><span id="cadence" title="Mean interval between browser animation frames"></span>
+<label for="depth">Bounces <span id="depth-value"></span></label>
+<input id="depth" type="range" min="1" step="1">
+<button id="settings">Settings</button>
+<button id="expand">Fullscreen</button><button id="close-game">Exit</button></div>
+<canvas id="court" tabindex="0" width="768" height="768" aria-label="Kick all three gold balls into the amber goal" aria-describedby="help"></canvas>
+<div class="guidance">
+<div id="pad">
+<button data-key="KeyA" aria-label="Move left">←</button>
+<button data-key="KeyW" aria-label="Forward">↑</button>
+<button data-key="KeyS" aria-label="Back">↓</button>
+<button data-key="KeyD" aria-label="Move right">→</button>
+<button data-key="Space">Kick</button><button data-key="KeyM">Mirrors</button>
+</div>
+<p class="note" id="help">WASD to move · Drag to aim · Tap or Space to kick · Back up into the mirror room · Esc to exit</p>
 </div>
 </div>
 </header>
@@ -44,6 +72,7 @@ Chordlight</a>
 <p class="tag">In this paper</p>
 <a href="#abstract">Abstract</a>
 <a href="#where-the-tree-ends">Diffuse light</a>
+<a href="#how-many-dimensions-does-light-need">Dimensions of light</a>
 <a href="#a-volume-of-rays">Ray bundles</a>
 <a href="#glass-and-closed-solids">Glass</a>
 <a href="#after-a-scattering-event">Scattering</a>
@@ -63,7 +92,7 @@ Chordlight</a>
 const room = document.querySelector('#room');
 const controls = document.querySelector('#switches');
 const timings = new Map(Array.from(document.querySelectorAll('#arena tbody tr'),
-  r => [r.cells[0].textContent, r.cells[1].textContent]));
+  r => [r.cells[0].textContent, r.cells[2].textContent]));
 function show(button) {
   const depth = button.dataset.depth;
   room.src = 'figures/' + button.dataset.image + '.png';
@@ -86,5 +115,6 @@ function track() {
 window.addEventListener('scroll',track,{passive:true});
 track();
 </script>
+<script src="arena.js"></script>
 </body>
 </html>

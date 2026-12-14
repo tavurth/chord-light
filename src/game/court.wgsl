@@ -16,6 +16,7 @@ struct Game {
     mirrors: vec4f, // court walls, highest ball, bounce limit, slider maximum
     balls: array<Ball, MAX_BALLS>,
     lights: array<Orb, LIGHT_COUNT>,
+    viewport: vec4f, // pixel width and height
 }
 @group(0) @binding(0) var<uniform> game: Game;
 const AMBER = vec3f(1.0,0.38,0.045);

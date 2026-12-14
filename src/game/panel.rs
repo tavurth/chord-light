@@ -1,10 +1,10 @@
 //! Use a 768-unit square for pointer hits and drawing, independent of screen scale.
+use super::KeyCode;
 use super::{
     arena::{self, MAX, MIN},
     Game, Player, MAX_BOUNCES,
 };
 use glam::Vec2;
-use winit::keyboard::KeyCode;
 
 #[derive(Default, Clone, Copy)]
 enum Slider {
@@ -26,6 +26,7 @@ impl Panel {
         self.dragging = None;
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn title(&self) -> String {
         let name = match self.selected {
             Slider::Balls => "balls",
@@ -59,9 +60,7 @@ impl Game {
                 let delta = if key == KeyCode::ArrowLeft { -1 } else { 1 };
                 match self.panel.selected {
                     Slider::Balls => self.count(self.balls.len().saturating_add_signed(delta)),
-                    Slider::Bounces => {
-                        self.bounces = self.bounces.saturating_add_signed(delta as i32).clamp(1, MAX_BOUNCES)
-                    }
+                    Slider::Bounces => self.set_bounces(self.bounces.saturating_add_signed(delta as i32)),
                 }
             }
             KeyCode::KeyN => self.restart(true),
@@ -79,7 +78,7 @@ impl Game {
         let t = ((self.panel.cursor.x - 208.) / 352.).clamp(0., 1.);
         match self.panel.dragging {
             Some(Slider::Balls) => self.count(MIN + (t * (MAX - MIN) as f32).round() as usize),
-            Some(Slider::Bounces) => self.bounces = 1 + (t * (MAX_BOUNCES - 1) as f32).round() as u32,
+            Some(Slider::Bounces) => self.set_bounces(1 + (t * (MAX_BOUNCES - 1) as f32).round() as u32),
             None => {}
         }
     }

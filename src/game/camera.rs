@@ -1,6 +1,6 @@
 //! The eye looks down -Z at yaw zero. Movement always stays on the floor.
+use super::KeyCode;
 use glam::Vec3;
-use winit::keyboard::KeyCode;
 
 #[derive(Default)]
 pub(super) struct Input {

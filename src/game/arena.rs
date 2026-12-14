@@ -50,7 +50,7 @@ fn opening() -> [Ball; DEFAULT] {
 // Derive every additional ball from its own slot so sliding up and down
 // recreates the same layout without moving any existing balls.
 fn extra(placed: &[Ball], eye: Vec3, seed: u32) -> Ball {
-    use crate::scene::medium::Rng;
+    use crate::rng::Rng;
     let mut rng = Rng(seed.wrapping_mul(0x85ebca6b) ^ (placed.len() as u32).wrapping_mul(0x9e3779b9));
     let hue = rng.next() * std::f32::consts::TAU;
     let rgb = Vec3::from_array([0., 2.1, 4.2].map(|phase| 0.08 + 0.86 * (hue + phase).cos().max(0.)));

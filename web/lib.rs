@@ -1,0 +1,106 @@
+//! Single-threaded WebAssembly adapter. JS copies a frame before calling Rust again.
+#[path = "../src/game/mod.rs"]
+mod game;
+#[path = "../src/rng.rs"]
+mod rng;
+
+use game::{frame, Game};
+use std::cell::RefCell;
+
+#[derive(Clone, Copy, PartialEq)]
+enum KeyCode {
+    KeyW,
+    KeyA,
+    KeyS,
+    KeyD,
+    ArrowUp,
+    ArrowLeft,
+    ArrowDown,
+    ArrowRight,
+    ShiftLeft,
+    Space,
+    KeyM,
+    KeyN,
+    KeyR,
+}
+use KeyCode::*;
+const KEYS: &[KeyCode] =
+    &[KeyW, KeyA, KeyS, KeyD, ArrowUp, ArrowLeft, ArrowDown, ArrowRight, ShiftLeft, Space, KeyM, KeyN, KeyR];
+
+thread_local! {
+    static GAME: RefCell<Game> = RefCell::new(Game::default());
+    static FRAME: RefCell<frame::Uniforms> = RefCell::new(frame::EMPTY);
+    static SHADER: String = format!("{}\n{}", include_str!("../src/gpu/screen.wgsl"), frame::shader());
+}
+
+#[no_mangle]
+pub fn shader() -> *const u8 {
+    SHADER.with(|s| s.as_ptr())
+}
+#[no_mangle]
+pub fn shader_len() -> usize {
+    SHADER.with(|s| s.len())
+}
+#[no_mangle]
+pub fn frame_len() -> usize {
+    std::mem::size_of::<frame::Uniforms>()
+}
+
+#[no_mangle]
+pub fn draw(dt: f32, width: u32, height: u32) -> *const frame::Uniforms {
+    GAME.with_borrow_mut(|g| {
+        g.advance(dt);
+        FRAME.with(|buf| {
+            *buf.borrow_mut() = g.uniforms(width.max(1), height.max(1));
+            buf.as_ptr()
+        })
+    })
+}
+
+#[no_mangle]
+pub fn set_bounces(count: u32) {
+    GAME.with_borrow_mut(|g| g.set_bounces(count));
+}
+
+#[no_mangle]
+pub fn key(index: usize, down: bool) {
+    if let Some(&key) = KEYS.get(index) {
+        GAME.with_borrow_mut(|g| g.key(key, down));
+    }
+}
+
+#[no_mangle]
+pub fn release() {
+    GAME.with_borrow_mut(Game::release);
+}
+#[no_mangle]
+pub fn score() -> usize {
+    GAME.with_borrow(Game::score)
+}
+#[no_mangle]
+pub fn look(dx: f64, dy: f64) {
+    GAME.with_borrow_mut(|g| {
+        if !g.panel.open {
+            g.look((dx, dy))
+        }
+    });
+}
+#[no_mangle]
+pub fn panel(open: bool) {
+    GAME.with_borrow_mut(|g| {
+        g.release();
+        g.panel.open = open;
+    });
+}
+#[no_mangle]
+pub fn pointer(x: f32, y: f32, button: i32) -> bool {
+    GAME.with_borrow_mut(|g| {
+        if g.panel.open {
+            g.cursor(x, y, 768);
+            if button >= 0 {
+                g.click(button != 0);
+            }
+        }
+        g.panel.open
+    })
+}

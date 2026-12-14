@@ -1,6 +1,6 @@
 //! Analytic paths sampled on the simulation clock. Shuffle changes the seed.
 use super::{BOUNDS, STEP};
-use crate::scene::medium::Rng;
+use crate::rng::Rng;
 use glam::Vec3;
 
 const COLORS: [Vec3; 3] = [Vec3::new(0.035, 0.65, 1.), Vec3::new(1., 0.18, 0.05), Vec3::new(0.55, 0.08, 1.)];

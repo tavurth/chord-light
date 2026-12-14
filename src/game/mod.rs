@@ -1,18 +1,24 @@
 //! A first-person kick arena with a fixed simulation clock.
 mod arena;
 mod camera;
+pub(crate) mod frame;
 mod lights;
 mod panel;
 mod physics;
+#[cfg(not(target_arch = "wasm32"))]
 mod render;
 #[cfg(test)]
 mod tests;
 
+#[cfg(target_arch = "wasm32")]
+use crate::KeyCode;
 use arena::{BAR, BOUNDS, DEFAULT, GOAL, REACH};
 use camera::Player;
 use glam::Vec3;
 use physics::{Ball, Finish};
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) use render::Court;
+#[cfg(not(target_arch = "wasm32"))]
 use winit::keyboard::KeyCode;
 
 const MAX_BOUNCES: u32 = 64;
@@ -26,6 +32,7 @@ pub(super) struct Game {
     pub panel: panel::Panel,
     cooldown: f32,
     remainder: f32,
+    #[cfg(not(target_arch = "wasm32"))]
     pub active: bool,
     mirrors: bool,
     bounces: u32,
@@ -41,6 +48,7 @@ impl Default for Game {
             panel: Default::default(),
             cooldown: 0.,
             remainder: 0.,
+            #[cfg(not(target_arch = "wasm32"))]
             active: false,
             mirrors: false,
             bounces: 6,
@@ -49,6 +57,10 @@ impl Default for Game {
 }
 
 impl Game {
+    pub(crate) fn set_bounces(&mut self, count: u32) {
+        self.bounces = count.clamp(1, MAX_BOUNCES);
+    }
+
     pub fn release(&mut self) {
         self.panel.release();
         self.player.input = Default::default();
@@ -103,10 +115,11 @@ impl Game {
         }
     }
 
-    fn score(&self) -> usize {
+    pub(crate) fn score(&self) -> usize {
         self.balls.iter().filter(|b| b.radius == 0.).count()
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn title(&self) -> String {
         if self.panel.open {
             return self.panel.title();

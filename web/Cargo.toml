@@ -1,0 +1,23 @@
+[package]
+name = "chordlight-web"
+edition = "2021"
+version = "0.1.0"
+license = "MIT"
+publish = false
+
+[lib]
+path = "lib.rs"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+glam = "0.33"
+
+[profile.release]
+lto = true
+opt-level = "s"
+strip = true
+panic = "abort"
+
+[workspace]

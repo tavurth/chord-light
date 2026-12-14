@@ -1,0 +1,51 @@
+// Exercise the published Rust/Wasm game without a browser or GPU.
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+const read = path => readFileSync(new URL("../" + path, import.meta.url));
+const {instance: {exports: g}} = await WebAssembly.instantiate(read("docs/arena.wasm"));
+function frame(dt = 0) {
+  const p = g.draw(dt, 768, 768);
+  return new Float32Array(g.memory.buffer, p, g.frame_len()/4).slice();
+}
+const ptr = g.shader();
+const shader = new TextDecoder().decode(new Uint8Array(g.memory.buffer, ptr, g.shader_len()));
+for (const file of ["gpu/screen","game/court","game/lights","game/balls","game/mirrors","game/panel"]) {
+  assert.ok(shader.includes(read("src/" + file + ".wgsl").toString()), file);
+}
+const start = frame();
+assert.equal(start[14],24);
+assert.equal(start[22],6);
+assert.equal(start[23],64);
+for (const [width,height] of [[960,540],[375,730]]) {
+  const p = g.draw(0,width,height);
+  const data = new Float32Array(g.memory.buffer,p,g.frame_len()/4);
+  assert.equal(data[3],Math.min(width,height));
+  assert.deepEqual([...data.slice(-4,-2)],[width,height]);
+}
+g.set_bounces(0);
+assert.equal(frame()[22],1);
+g.set_bounces(72);
+assert.equal(frame()[22],64);
+g.set_bounces(6);
+g.key(9,1); // Space
+for (let i=0;i<12;i++) frame(0.1);
+assert.equal(g.score(),1);
+g.key(12,1); // R
+assert.deepEqual(frame(),start);
+g.key(2,1); // S
+for (let i=0;i<10;i++) frame(0.1);
+g.release();
+assert.ok(frame()[2] > start[10]);
+g.key(10,1); // M
+assert.equal(frame()[20],1);
+g.panel(1);
+assert.equal(g.pointer(560,540,1),1);
+g.pointer(560,540,0);
+g.pointer(560,634,1);
+g.pointer(560,634,0);
+assert.equal(frame()[22],64);
+assert.equal(frame()[14],96);
+assert.deepEqual(frame(0.1),frame());
+assert.equal(g.pointer(476,698,1),0);
+assert.equal(frame()[15],0);
+console.log("Wasm gameplay, shader parity, controls and settings passed");

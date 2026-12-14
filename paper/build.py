@@ -26,7 +26,7 @@ ALT = {
 TABLES = {
     "bundles": "Render times in milliseconds and unresolved first hits",
     "transfer": "Time and error for the procedural shells",
-    "arena": "Mirror room median time per frame in milliseconds",
+    "arena": "Mirror room median offscreen draw time in milliseconds",
 }
 
 
@@ -37,9 +37,10 @@ def table(name, web):
         def row(values, tag):
             return "<tr>" + "".join(f"<{tag}>{escape(v)}</{tag}>" for v in values) + "</tr>"
         body = "".join(row(r, "td") for r in rows)
+        samples = ' <a class="csv" href="arena-samples.csv" download>Raw samples ↓</a>' if name == "arena" else ""
         return (f'<div class="scroll"><table id="{name}"><caption>{TABLES[name]}</caption>'
                 f'<thead>{row(head, "th")}</thead><tbody>{body}</tbody></table></div>'
-                f'<a class="csv" href="{name}.csv" download>Download data · CSV ↓</a>')
+                f'<a class="csv" href="{name}.csv" download>Download data · CSV ↓</a>{samples}')
     fmt = "l" + "r" * (len(head) - 1)
     lines = [" & ".join(r) + r" \\" for r in rows]
     return "\n".join([r"\begin{center}\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}" + fmt + "@{}}",
@@ -59,7 +60,9 @@ def figure(names, caption, number, web):
         return (f'<figure><div class="{mode}">{items}</div>'
                 f'<figcaption><b>Fig. {number:02}</b> {escape(caption)}</figcaption></figure>')
     width = "0.47" if len(paths) == 2 else ("0.50" if names == "glass-indices" else "1")
-    line = r"\hfill".join(r"\includegraphics[width=" + width + r"\linewidth]{" + p + "}" for p in paths)
+    if names == "game slider":
+        width = "0.39"
+    line = r"\hspace{0.02\linewidth}".join(r"\includegraphics[width=" + width + r"\linewidth]{" + p + "}" for p in paths)
     return (r"\begin{center}" + line + r"\end{center}" + "\n" +
             r"\figtext{Figure " + str(number) + ". " + caption + "}")
 

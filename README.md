@@ -22,6 +22,19 @@ Press **G** for the arena, **S** to back through the mirror doorway and
 For a short CPU-only example try `cargo run --locked --release -- --glass target/chordlight 256 8`.
 Full benchmark settings take longer. The built-in scenes need no external models.
 
+## Play in a browser
+
+The Pages header runs the same Rust arena and WGSL as the desktop viewer.
+From this directory, use `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs`,
+open [localhost](http://127.0.0.1:8000/) and choose **Play arena**.
+Drag to aim and tap to kick. The arena starts at six bounces. Move the
+live slider between 1 and 64, or open **Settings** to change the ball count.
+Keyboard input applies while the canvas is focused. The browser reports
+frame intervals measured with requestAnimationFrame. They include display
+pacing and can differ from the native offscreen times on the cover.
+Use **Exit** to return to the recorded comparison. See the
+[web build instructions](paper/README.md) to refresh the WebAssembly binary.
+
 ## Dependencies
 
 The renderer uses glam, rayon
@@ -40,6 +53,7 @@ chordlight/
 ├── README.md               Experiments, commands and limitations
 ├── docs/                   GitHub Pages site, images and PDF
 ├── paper/                  Source and publication templates
+├── web/                    Rust WebAssembly adapter and browser tests
 ├── Cargo.toml              Optional gpu feature for the preview and window
 └── src/
     ├── main.rs             Command-line dispatch
@@ -557,8 +571,8 @@ camera path, distinct from the directions used to bake each probe.
 application timer for orbit and play. The viewer requests Immediate
 presentation first, then Mailbox. If only FIFO is supported, presentation
 still waits for display refresh. The console prints the selected mode and
-the submission rate every two seconds. A 48 Hz screen still refreshes
-48 times per second. Immediate presentation can tear and uses more power.
+the submission rate every two seconds. The display still refreshes
+at its own rate. Immediate presentation can tear and uses more power.
 For GPU timing without presentation use the offscreen jobs below.
 
 ### First-person arena
@@ -626,9 +640,12 @@ To compare reflection costs, run the fixed mirror-room view offscreen.
 cargo test --release --features gpu -- mirror_cost --ignored --nocapture
 ```
 
-The benchmark renders at 1536 × 1536 with 24 and 96 balls. It reports the
-median time from encoding to GPU completion over nine frames after two
-warmups per setting, excluding simulation and presentation.
+The benchmark rotates through zero, 24 and 96 balls at 1536 × 1536.
+Each invocation prints nine draws after two warmups per setting, from
+encoding through GPU completion, excluding simulation and presentation.
+The paper pools two invocations. The empty room keeps the lights and mirrors.
+Differences include the change in path length when a ray hits a ball.
+See [raw samples](docs/arena-samples.csv) and [medians](docs/arena.csv).
 
 ### Interpreting the timings
 

@@ -5,6 +5,7 @@ mod game;
 #[cfg(feature = "gpu")]
 mod gpu;
 mod reference;
+mod rng;
 mod scene;
 mod shared;
 #[cfg(feature = "gpu")]

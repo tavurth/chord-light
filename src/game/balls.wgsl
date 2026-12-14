@@ -118,7 +118,9 @@ fn floor_light(p: vec3f, ray: vec3f, aa: f32) -> vec3f {
 
 @fragment fn show(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
     let size = game.eye.w;
-    let xy = (pixel.xy*2.0/size-1.0)*vec2f(1.0,-1.0);
+    // Preserve the square view on the shorter axis. Reveal more on the longer one.
+    let square = pixel.xy - 0.5 * (game.viewport.xy - vec2f(size));
+    let xy = (square*2.0/size-1.0)*vec2f(1.0,-1.0);
     let forward = game.look.xyz;
     let right = normalize(cross(forward,vec3f(0,1,0)));
     let up = cross(right,forward);
@@ -134,7 +136,8 @@ fn floor_light(p: vec3f, ray: vec3f, aa: f32) -> vec3f {
         else { rgb = room(path.p,aa); }
     }
     rgb = path.emission + path.gain*rgb;
-    rgb *= 1.0-0.12*dot(xy,xy);
+    let screen_xy = pixel.xy*2.0/game.viewport.xy-1.0;
+    rgb *= 1.0-0.12*dot(screen_xy,screen_xy);
     // A compact reticle mirrors the ring underneath a kickable ball.
     let radius = length(xy);
     let ready = game.look.w>=0.0;
@@ -142,6 +145,6 @@ fn floor_light(p: vec3f, ray: vec3f, aa: f32) -> vec3f {
     let ring = line(radius-0.016,0.0015,1.0/size);
     let reticle = max(dot_mask,select(0.28,1.0,ready)*ring);
     let mapped = 1.0-exp(-1.52*max(rgb,vec3f(0.0)));
-    if game.status.w > 0.0 { return vec4f(panel(pixel.xy*768.0/size,mapped),1.0); }
+    if game.status.w > 0.0 { return vec4f(panel(square*768.0/size,mapped),1.0); }
     return vec4f(mix(mapped,select(vec3f(1.0),AQUA,ready),reticle),1.0);
 }

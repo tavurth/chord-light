@@ -10,6 +10,7 @@
 <body id="top">
 <a class="skip" href="#abstract">Skip to paper</a>
 <header>
+<div id="cover">
 <nav aria-label="Publication">
 <a class="wordmark" href="#top">
 <svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.65">
@@ -19,12 +20,19 @@ Chordlight</a>
 </nav>
 <div class="hero">
 <div class="headline">
-<p class="tag">Rendering research &nbsp; / &nbsp; 01</p>
+<p class="tag">An interactive rendering study</p>
 <h1>Reusing light transport across <i>rays and frames</i></h1>
 <p class="author">Will Whitty <span>Independent Researcher</span></p>
-<a href="#abstract" class="start">Read the paper &nbsp; ↓</a>
+<div class="actions"><button id="launch" hidden>▶ &nbsp; Play arena</button>
+<a href="#abstract" class="start">Read the paper &nbsp; ↓</a></div>
+<div class="fallback" id="fallback" role="status">
+<strong id="notice">Enable JavaScript and WebGPU to play.</strong>
+<p>Try a WebGPU-enabled browser such as Chrome, Edge or Safari. Or run this from a local clone and press <kbd>G</kbd>.</p>
+<code>cargo run --release --features gpu -- --spin --shells</code>
+</div>
 </div>
 <div class="experiment">
+<div id="comparison">
 <img id="room" src="figures/mirrors.png" alt="View into a neon mirror room with six bounces" width="768" height="768">
 <div class="controls">
 <div id="switches" role="group" aria-label="Mirror room comparison" hidden>
@@ -34,7 +42,27 @@ Chordlight</a>
 <noscript>6 bounces</noscript>
 <output id="timing" aria-live="polite"></output>
 </div>
-<p class="note">24 balls · Apple M4 Max · Offscreen timing at 1536 × 1536</p>
+<p class="note">24 balls · M4 Max · Native offscreen draw at 1536 × 1536</p>
+</div>
+</div>
+</div>
+</div>
+<div id="player" hidden>
+<div class="controls"><span id="score" aria-live="polite">Gold 0 / 3</span><span id="cadence" title="Mean interval between browser animation frames"></span>
+<label for="depth">Bounces <span id="depth-value"></span></label>
+<input id="depth" type="range" min="1" step="1">
+<button id="settings">Settings</button>
+<button id="expand">Fullscreen</button><button id="close-game">Exit</button></div>
+<canvas id="court" tabindex="0" width="768" height="768" aria-label="Kick all three gold balls into the amber goal" aria-describedby="help"></canvas>
+<div class="guidance">
+<div id="pad">
+<button data-key="KeyA" aria-label="Move left">←</button>
+<button data-key="KeyW" aria-label="Forward">↑</button>
+<button data-key="KeyS" aria-label="Back">↓</button>
+<button data-key="KeyD" aria-label="Move right">→</button>
+<button data-key="Space">Kick</button><button data-key="KeyM">Mirrors</button>
+</div>
+<p class="note" id="help">WASD to move · Drag to aim · Tap or Space to kick · Back up into the mirror room · Esc to exit</p>
 </div>
 </div>
 </header>
@@ -44,6 +72,7 @@ Chordlight</a>
 <p class="tag">In this paper</p>
 <a href="#abstract">Abstract</a>
 <a href="#where-the-tree-ends">Diffuse light</a>
+<a href="#how-many-dimensions-does-light-need">Dimensions of light</a>
 <a href="#a-volume-of-rays">Ray bundles</a>
 <a href="#glass-and-closed-solids">Glass</a>
 <a href="#after-a-scattering-event">Scattering</a>
@@ -57,14 +86,16 @@ Chordlight</a>
 <article>
 <section id="abstract" class="level2">
 <h2>Abstract</h2>
-<p>What can two rays share before a renderer has to follow them separately? In a room with diffuse walls, they may share the light arriving at a surface. In a mirror they can share a list of objects that might be visible. Inside a translucent solid they can share an estimate of where light will go after scattering. Each kind of reuse has a different lifetime.</p>
-<p>Chordlight implements these choices alongside scalar references in Rust. At 768 × 768 pixels and 256 samples per pixel, a Cornell box requires 150,994,944 camera samples. Grouping rays leaves 2,322,176 first hits unresolved while preserving every sample of the accelerated renderer. The same strategy helps much less on glass, where the workload shifts to reflected and refracted paths.</p>
-<p>A separate GPU arena tests the opposite case. Lights and objects move while the camera walks between two rooms. With 24 balls and six mirror bounces, the measured median was 3.59 ms at 1536 × 1536 on an Apple M4 Max. That figure covers offscreen drawing through GPU completion. It excludes simulation and display.</p>
+<p>At first the numbers looked like a mistake. In a scene of nine glass spheres we gave the renderer 151 million camera samples. It could settle the first hit for nearly 99% of them in groups. The image matched the accelerated control pixel for pixel. How much time did that save? Less than five percent.</p>
+<p>The missing work was on the far side of the glass. A single camera ray can split into a reflection and a transmission. Those paths can split again. By the time the image was complete, the renderer had processed 925 million secondary segments.</p>
+<p>Chordlight asks which part of a light path we can compute once and which part we must follow again. We start with a room whose walls remember light, add mirrors that make direction matter, then follow a ray into a translucent solid where it can lose its direction entirely.</p>
+<p>The final experiment lets the reader kick a ball into a room of mirrors. The moving scene exposes the cost of losing reuse. At six bounces the empty room took 1.37 ms to draw. Adding 24 balls brought that to 2.93 ms on an Apple M4 Max. These are offscreen arena draws, separate from the static light experiments.</p>
 <p><strong>Keywords</strong> · light transport, ray bundles, participating media, radiance caching, real-time rendering</p>
 <figure><div class="pair"><a href="figures/lights.png"><img src="figures/lights.png" alt="Jade and clear balls lit by orange and violet moving lights" loading="lazy"></a><a href="figures/mirrors.png"><img src="figures/mirrors.png" alt="Six reflections in the mirror room" loading="lazy"></a></div><figcaption><b>Fig. 01</b> Two views of the live experiment. The court opens into a room with six mirrored surfaces. Both use analytic sphere intersections.</figcaption></figure>
 </section>
 <section id="where-the-tree-ends" class="level2">
 <h2>Where the tree ends</h2>
+<p>Imagine a valley at sunrise. A ridge hides the sun from a thousand points below it. Why should each point have to discover the same ridge?</p>
 <p>The original idea was to describe empty space from the top down. A large cell could span most of a valley. Subdivide only where an obstacle changes which light paths are possible. If a parent already knows that a light is visible or blocked, every suitable child can inherit that answer. The renderer can then address the answers directly.</p>
 <p>The Cornell experiment tests this idea in a room with two rotated blocks, a mirror sphere and one area light. It starts with diffuse receivers spaced roughly 3 cm apart. For each occupied cube, the builder bounds the family of segments from its receivers to each of 64 lamp samples. It accepts a shared decision only when the bounds settle the whole family. Uncertain cases split or use individual visibility rays.</p>
 <figure><div class="strip"><a href="figures/base-strip.png"><img src="figures/base-strip.png" alt="Four Cornell box renders with different light transport methods" loading="lazy"></a></div><figcaption><b>Fig. 02</b> Cornell box. From left to right, direct light, scalar paths, the diffuse field and a one-sample field render. Compare the ceiling and the shadow under the short block.</figcaption></figure>
@@ -75,21 +106,41 @@ Chordlight</a>
 <p>Generating a camera image adds visibility and sampling. At 256 samples per pixel the field took 265.44 ms against 3,384.94 ms for scalar paths, with linear RGB root mean square error (RMSE) of 0.01337. Moving the lamp cost 9.72 ms to update. Moving the block required a 34.23 ms rebuild. These are room measurements. Extending the hierarchy to a planet and its atmosphere remains open.</p>
 </section>
 </section>
+<section id="how-many-dimensions-does-light-need" class="level2">
+<h2>How many dimensions does light need?</h2>
+<p>Stand by a red wall and move your head sideways. Almost the same patch of red stays in view. Now replace the wall with a mirror. A small movement reveals another part of the room. Storing one colour at that point no longer tells us what we will see.</p>
+<section id="five-coordinates-for-a-ray" class="level3">
+<h3>Five coordinates for a ray</h3>
+<p>Choose a starting point <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(x,y,z)</annotation></semantics></math> and a direction. A direction has two independent coordinates because its length is fixed. On a cube face we can use two slopes <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(a,b)</annotation></semantics></math>. For a ray travelling towards increasing <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>, its transverse position at depth <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>z</mi><mo>′</mo></msup><annotation encoding="application/x-tex">z&#39;</annotation></semantics></math> is</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>x</mi><mo>′</mo></msup><mo>=</mo><mi>x</mi><mo>+</mo><mi>a</mi><mo stretchy="false" form="prefix">(</mo><msup><mi>z</mi><mo>′</mo></msup><mo>−</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mo>,</mo><mspace width="2.0em"></mspace><msup><mi>y</mi><mo>′</mo></msup><mo>=</mo><mi>y</mi><mo>+</mo><mi>b</mi><mo stretchy="false" form="prefix">(</mo><msup><mi>z</mi><mo>′</mo></msup><mo>−</mo><mi>z</mi><mo stretchy="false" form="postfix">)</mo><mi>.</mi></mrow><annotation encoding="application/x-tex">x&#39;=x+a(z&#39;-z),\qquad y&#39;=y+b(z&#39;-z).</annotation></semantics></math></p>
+<p>A range of values for each coordinate describes a bundle. If its entire footprint misses a sphere, we can discard the sphere for every ray in that bundle. A single bit in a mask records the decision.</p>
+</section>
+<section id="when-four-are-enough" class="level3">
+<h3>When four are enough</h3>
+<p>Put two transparent sheets across the room. Mark where a ray crosses each sheet. Two marks, each with two coordinates, specify an oriented line once we choose a crossing order. In empty, clear space the radiance stays the same as we slide along it. The fifth coordinate appears redundant.</p>
+<p>Now put a ball between the sheets. Start just before the ball and the ray hits it. Start just beyond it and the ray misses. The two marks are unchanged. A first-hit query needs to know <em>where along the line the ray starts</em>. This is why the gallery retains depth. The two-sheet picture explains a possible reduction. The running program uses five coordinates.</p>
+</section>
+<section id="what-about-colour-and-time" class="level3">
+<h3>What about colour and time?</h3>
+<p>A spectral description can add wavelength and time, giving <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>z</mi><mo>,</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo>,</mo><mi>λ</mi><mo>,</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">L(x,y,z,a,b,\lambda,t)</annotation></semantics></math>. Chordlight stores RGB values and updates a scene clock. It samples neither a wavelength axis nor a history of scenes. Even one extra coordinate with 32 bins multiplies a dense table by 32. The practical question is whether a particular answer depends on that coordinate at all.</p>
+</section>
+</section>
 <section id="a-volume-of-rays" class="level2">
 <h2>A volume of rays</h2>
-<p>A ray needs three coordinates for its origin and two for its direction. The mirror gallery encodes direction as a face of a cube plus two slopes. The resulting five coordinates address a mask of possible hits. For 24 spheres and six tilted panels the mask fits in 32 bits. Each ray still tests surviving objects and chooses the closest hit.</p>
+<p>The gallery contains 24 spheres and six tilted panels. A 32-bit word can tag all 30 objects. The five-coordinate index stores one such mask at each address. A set bit means an object is worth testing. The closest surviving intersection still decides what the ray sees.</p>
+<p>The projected variant makes a useful trade. It stores separate masks for <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo>,</mo><mi>x</mi><mo>,</mo><mi>a</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(z,x,a)</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>z</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>b</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(z,y,b)</annotation></semantics></math> and intersects them. An object can survive at different depths in the two projections. This costs an extra test but preserves real hits. With 32 bins per coordinate and six orientations the two tables need 1.5 MiB. A dense five-axis version at that resolution would need 768 MiB.</p>
 <p>The camera groups samples into 8 × 8 pixel tiles. A perspective tile spans a cone from one eye. An orthographic tile spans parallel directions from an area. When the builder cannot prove one answer for a tile, it splits the tile into four, down to a single pixel if necessary. A flat mirror can preserve a bundle. Curvature and roughness usually break it apart.</p>
 <figure><div class="strip"><a href="figures/gallery-bundles-strip.png"><img src="figures/gallery-bundles-strip.png" alt="Mirrored spheres and a colour map of first hits" loading="lazy"></a></div><figcaption><b>Fig. 03</b> Gallery. The last panel shows the first decision. Teal marks a plane, blue a sphere, grey a constant result and orange an unresolved search.</figcaption></figure>
 <section id="what-the-bundles-saved" class="level3">
 <h3>What the bundles saved</h3>
 <div class="scroll"><table id="bundles"><caption>Render times in milliseconds and unresolved first hits</caption><thead><tr><th>Scene</th><th>Full (ms)</th><th>Control (ms)</th><th>Bundle (ms)</th><th>Unresolved</th></tr></thead><tbody><tr><td>Cornell</td><td>3306.35</td><td>264.11</td><td>161.26</td><td>2,322,176</td></tr><tr><td>Gallery</td><td>6642.94</td><td>2537.68</td><td>2270.58</td><td>3,449,344</td></tr><tr><td>Glass</td><td>2516.52</td><td>2202.75</td><td>2101.72</td><td>1,843,200</td></tr></tbody></table></div><a class="csv" href="bundles.csv" download>Download data · CSV ↓</a>
 <p>Each row covers 150,994,944 primary samples. Times are CPU milliseconds for one render per method, excluding field or index setup. The control uses the diffuse field or an index for secondary rays. The bundled column includes tile construction. All three bundled images matched their respective controls exactly in linear RGB. The Cornell control itself approximates indirect light.</p>
-<p>In the gallery the bundled tracer still processed 420 million secondary segments. In glass it processed 925 million. Eliminating most first-hit searches has a modest effect when later intersections dominate. The first useful measurement is the work remaining after a shared decision.</p>
+<p>Regrouping the Cornell rays cut the control time by 39%. In the gallery 420 million secondary segments remained. Glass left 925 million. The same shortcut saved just 4.6% there.</p>
 </section>
 </section>
 <section id="glass-and-closed-solids" class="level2">
 <h2>Glass and closed solids</h2>
-<p>The optical bench repeats the same chart behind nine equal spheres. Only the refractive index changes, from 1.00 to 2.42. At the upper left, light passes between two media with the same index. The interface disappears. Further along the chart, increasing the index bends the pattern and strengthens the reflected image.</p>
+<p>Where did the upper-left sphere go? The optical bench repeats the same chart behind nine equal spheres. Only the refractive index changes, from 1.00 to 2.42. At the upper left, light passes between two media with the same index. The interface disappears. Further along the chart, increasing the index bends the pattern and strengthens the reflected image.</p>
 <figure><div class="chart"><a href="figures/glass-indices.png"><img src="figures/glass-indices.png" alt="Grid of nine glass spheres from index 1.00 to 2.42" loading="lazy"></a></div><figcaption><b>Fig. 04</b> The nine-index bench uses an orthographic camera. The chart, sphere radius and viewing distance stay fixed.</figcaption></figure>
 <p>The sphere tracer uses Snell refraction and unpolarised Fresnel power. It follows both branches, including internal reflections. Inside a sphere the next boundary lies one chord away. The six-segment limit truncates longer paths. The model omits dispersion and caustics on diffuse receivers.</p>
 <section id="from-spheres-to-triangles" class="level3">
@@ -100,7 +151,8 @@ Chordlight</a>
 </section>
 <section id="after-a-scattering-event" class="level2">
 <h2>After a scattering event</h2>
-<p>A collision inside a translucent object picks a fresh direction. The original camera cone no longer bounds the path. Two independent structures help here. One describes where a surface can occur. The other estimates how much radiance remains after a collision.</p>
+<p>Imagine freezing a path at its first collision inside jade. If we know where it stopped, do we still need to know which way it came in?</p>
+<p>In this model a collision picks a fresh direction. The original camera cone no longer bounds the path. Two independent structures help here. One describes where a surface can occur. The other estimates how much radiance remains after a collision.</p>
 <figure><div class="strip"><a href="figures/shells-strip.png"><img src="figures/shells-strip.png" alt="Faceted solids with glass, absorption and scattering" loading="lazy"></a></div><figcaption><b>Fig. 05</b> Procedural shells. The first two views compare clear glass with individual and bundled searches. Absorption darkens the third. Multiple scattering returns coloured light in the fourth.</figcaption></figure>
 <section id="skipping-empty-geometry" class="level3">
 <h3>Skipping empty geometry</h3>
@@ -151,13 +203,14 @@ Chordlight</a>
 </section>
 <section id="the-cost-of-another-reflection" class="level2">
 <h2>The cost of another reflection</h2>
-<div class="scroll"><table id="arena"><caption>Mirror room median time per frame in milliseconds</caption><thead><tr><th>Mirror bounces</th><th>24 balls (ms)</th><th>96 balls (ms)</th></tr></thead><tbody><tr><td>1</td><td>2.003</td><td>3.621</td></tr><tr><td>6</td><td>3.593</td><td>8.862</td></tr><tr><td>12</td><td>4.632</td><td>13.468</td></tr><tr><td>24</td><td>7.610</td><td>18.686</td></tr><tr><td>64</td><td>12.975</td><td>23.377</td></tr></tbody></table></div><a class="csv" href="arena.csv" download>Download data · CSV ↓</a>
-<p>The measurements use the same mirror-room camera at 1536 × 1536 on an Apple M4 Max with Metal. For each setting, two warmup draws precede nine timed draws. The table gives the median wall time from CPU encoding to GPU completion with the simulation held still. The numbers exclude presentation, input, physics, image readback and PNG encoding.</p>
-<p>At 48 Hz one refresh takes 20.83 ms. In this pose the 96-ball case took 18.69 ms at 24 bounces and 23.38 ms at 64. The first leaves little room for other work and the second exceeds a refresh period. A faster offscreen draw does not increase the panel’s refresh rate. The viewer can request uncapped presentation, subject to platform support.</p>
+<div class="scroll"><table id="arena"><caption>Mirror room median offscreen draw time in milliseconds</caption><thead><tr><th>Bounces</th><th>Empty (ms)</th><th>24 balls (ms)</th><th>96 balls (ms)</th></tr></thead><tbody><tr><td>1</td><td>0.672</td><td>1.273</td><td>3.521</td></tr><tr><td>6</td><td>1.371</td><td>2.931</td><td>8.758</td></tr><tr><td>12</td><td>2.130</td><td>4.733</td><td>13.321</td></tr><tr><td>24</td><td>3.550</td><td>7.807</td><td>18.771</td></tr><tr><td>64</td><td>6.869</td><td>13.363</td><td>24.503</td></tr></tbody></table></div><a class="csv" href="arena.csv" download>Download data · CSV ↓</a> <a class="csv" href="arena-samples.csv" download>Raw samples ↓</a>
+<p>At six bounces the empty room takes 1.37 ms. Adding 24 balls costs another 1.56 ms. Going from 24 to 96 adds 5.83 ms. At 64 bounces the empty room alone costs more than twice the entire 24-ball scene at six.</p>
+<p>These differences include paths that end sooner when they hit a ball. The baseline keeps the lights, mirror geometry and shader. Each number covers CPU encoding, submission and GPU completion for one native offscreen draw. It excludes simulation, display and readback. The arena runs its own analytic tracer. This table cannot tell us the cost of a lookup in the static solver.</p>
+<p>We held a 1536 × 1536 view fixed on an Apple M4 Max with Metal. We rotated the order of the settings, discarded two warmups per setting per run and pooled nine draws from each of two runs. Each cell is the median of 18 draws in milliseconds.</p>
 <figure><div class="pair"><a href="figures/game.png"><img src="figures/game.png" alt="A gold ball lined up with the goal" loading="lazy"></a><a href="figures/slider.png"><img src="figures/slider.png" alt="Arena settings showing bounces and ball count" loading="lazy"></a></div><figcaption><b>Fig. 09</b> The opening kick and the settings panel. The sliders change the ball count and the camera ray limit independently.</figcaption></figure>
 <section id="choosing-what-to-reuse" class="level3">
 <h3>Choosing what to reuse</h3>
-<p>Start with the quantity that stays fixed. For a lighting edit in a fixed view, cache circuit responses. For camera motion around a static medium, cache the continuation in object space. For a moving mirror room, trace the changing segments directly. A useful next experiment would hold the camera path fixed and measure error over time as a moving emitter invalidates parts of the field.</p>
+<p>A diffuse wall can forget the viewing direction. A mirror can rule out objects beyond a bundle’s reach. An isotropic collision can forget the incoming path. Each shortcut starts by asking what the next answer can afford to forget.</p>
 </section>
 </section>
 <section id="reproducing-the-experiments" class="level2">
@@ -171,6 +224,10 @@ cargo run --release -- --transfer --shells target/chordlight 768 256
 cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
 <p>For the fixed-pose timing, run the following test on its own. To save the offscreen views, substitute <code>viewer_frames</code> for <code>mirror_cost</code>.</p>
 <pre class="sh"><code>cargo test --release --features gpu mirror_cost -- --ignored --nocapture</code></pre>
+<section id="in-the-browser" class="level3">
+<h3>In the browser</h3>
+<p>Select <strong>Play arena</strong> on the web edition. Try a kick before moving. Back through the cyan door and slide from six bounces to 64. Drag to aim and tap to kick. WebAssembly runs the Rust game and WebGPU draws it. The live counter measures browser frame intervals, including display pacing. The saved views work without WebGPU.</p>
+</section>
 <section id="at-the-keyboard" class="level3">
 <h3>At the keyboard</h3>
 <p>In the viewer, use Left and Right to select a mesh. Space pauses the orbit. Tab cycles the GPU preview, CPU transfer and scalar reference. Press <strong>G</strong> to play. Move with WASD, sprint with Shift, aim with the mouse and kick with Space or a click. Back up with <strong>S</strong> to enter the mirror room. <strong>M</strong> toggles mirrored court walls.</p>
@@ -179,7 +236,7 @@ cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
 <section id="source-and-scope" class="level3">
 <h3>Source and scope</h3>
 <p>The source tree separates scene descriptions, shared sampling, reference paths, CPU methods, GPU passes, benchmarks, the window and the game. The repository README maps experiments to files and gives the optional closed PLY workflow. The Stanford Bunny is credited to the Stanford University Computer Graphics Laboratory. The scan and its renders are excluded from this distribution.</p>
-<p>This report records the experiments developed in Cascade through commit <code>7d4a29d4</code>. CPU comparisons come from separate runs of the individual experiments. Compare columns within a run. Each uses finite sampling and bounded paths. The static field, turntable and arena answer distinct questions and have different error sources.</p>
+<p>The experiments began in Cascade (checkpoint <code>7d4a29d4</code>). The empty-room controls and repeat runs were added after extraction into Chordlight. CPU comparisons come from separate runs of the individual experiments. Compare columns within a run. Each uses finite sampling and bounded paths. The static field, turntable and arena answer distinct questions and have different error sources.</p>
 </section>
 </section>
 
@@ -190,7 +247,7 @@ cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
 const room = document.querySelector('#room');
 const controls = document.querySelector('#switches');
 const timings = new Map(Array.from(document.querySelectorAll('#arena tbody tr'),
-  r => [r.cells[0].textContent, r.cells[1].textContent]));
+  r => [r.cells[0].textContent, r.cells[2].textContent]));
 function show(button) {
   const depth = button.dataset.depth;
   room.src = 'figures/' + button.dataset.image + '.png';
@@ -213,5 +270,6 @@ function track() {
 window.addEventListener('scroll',track,{passive:true});
 track();
 </script>
+<script src="arena.js"></script>
 </body>
 </html>

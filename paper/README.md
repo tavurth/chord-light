@@ -1,11 +1,11 @@
 # Publishing Chordlight
 
 The checked-in site is self-contained. Open [the page](../docs/index.html)
-locally, or serve the contents of `docs/` from any static server. For
+locally to read it, or serve the contents of `docs/` from any static server. For
 GitHub Pages, select **Deploy from a branch**, branch **main**, folder
 **/docs** in the repository's Pages settings. No custom domain, account
 name or root-relative URL is embedded. The site includes the PDF,
-figures, downloadable tables and an interactive comparison of fixed poses.
+figures, downloadable tables, a fixed-pose comparison and a playable header.
 
 ## Rebuild both editions
 
@@ -24,11 +24,40 @@ The HTML comparison reads the same timing table. The two views are
 saved renders at 768 square. Their displayed timings come from separate
 1536-square draws of the same pose.
 
+## Refresh the web game
+
+The checked-in Wasm module includes the arena simulation and shader text.
+After changing the game, shader or web adapter, run the following commands
+from the repository root. Rustup installs the target once.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --locked --manifest-path web/Cargo.toml --release --target wasm32-unknown-unknown
+cp web/target/wasm32-unknown-unknown/release/chordlight_web.wasm docs/arena.wasm
+node web/test.mjs
+node web/header.test.mjs
+python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
+```
+
+Open the page via localhost or HTTPS. Direct file access keeps the static
+comparison. **Play arena** loads the module only on demand. The adapter
+in `web/lib.rs` shares the desktop simulation, shader source and uniforms.
+`docs/arena.js` handles WebGPU presentation, input and fullscreen.
+The live slider reads its initial value and upper bound from Rust.
+The browser averages animation frame intervals over half a second of
+active play. It requests no GPU timestamp features. The Node tests use
+the published Wasm module and a simulated browser for the header controls.
+Check the appearance and WebGPU presentation on a real device separately.
+There is no build step on the host.
+
 ## Measurement record
 
-The figures and tables describe the original Cascade experiments through
-`7d4a29d4`. The extraction changed package names and paths. The numbers
-are measurements from the development runs, not acceptance thresholds.
+The static experiments originate in Cascade through `7d4a29d4`.
+Mirror timings were repeated in Chordlight with the empty room included.
+The [samples](../docs/arena-samples.csv) contain two rounds of nine
+draws per setting after warmups, rounded to 0.001 ms. The table uses
+the median of the 18 recorded values per setting. These are native draws.
+Browser performance depends on canvas size, device and presentation.
 Keep new results alongside the original data when comparing revisions.
 
 | Output | Reproduction test or command | Notes |
