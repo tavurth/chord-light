@@ -3,11 +3,18 @@ use super::{
     arena::{MAX, MIN},
     gallery, lights, Finish, Game, BAR, BOUNDS, GOAL,
 };
+#[cfg(not(target_arch = "wasm32"))]
+use crate::shared::segments;
 use glam::Vec3;
+#[cfg(target_arch = "wasm32")]
+#[path = "../shared/segments.rs"]
+mod segments;
+const _: () = assert!(MAX % 128 == 0);
 
 const LIGHT_OFFSET: usize = 6 + 2 * MAX;
 const STATUE_OFFSET: usize = LIGHT_OFFSET + 2 * lights::COUNT;
-const VIEWPORT: usize = STATUE_OFFSET + 2 * gallery::STATUES.len();
+const MASKS: usize = STATUE_OFFSET + 2 * gallery::STATUES.len();
+const VIEWPORT: usize = MASKS + segments::ROWS * (MAX / 128);
 pub(crate) type Uniforms = [[f32; 4]; VIEWPORT + 1];
 
 pub(crate) const EMPTY: Uniforms = [[0.; 4]; VIEWPORT + 1];
@@ -51,17 +58,54 @@ impl Game {
             };
             data[STATUE_OFFSET + 2 * i + 1] = [s.yaw.cos(), s.yaw.sin(), material, gallery::RADIUS * s.size];
         }
+        let bounds = self
+            .balls
+            .iter()
+            .enumerate()
+            .filter_map(|(i, ball)| (ball.radius > 0.).then_some((i, ball.p, Vec3::splat(ball.radius))));
+        let masks = segments::Segments::<{ MAX / 32 }>::build(BOUNDS, bounds);
+        // Reinterpret bits only. WGSL reads this part of the buffer as vec4u.
+        for (dst, src) in data[MASKS..VIEWPORT].iter_mut().zip(masks.rows.as_flattened().chunks_exact(4)) {
+            *dst = std::array::from_fn(|i| f32::from_bits(src[i]));
+        }
         data
+    }
+}
+
+#[test]
+fn moving_balls_survive_packed_masks() {
+    let mut game = Game::with_balls(MAX);
+    game.kick();
+    for _ in 0..12 {
+        game.advance(0.1);
+        let data = game.uniforms(960, 540);
+        for (id, ball) in game.balls.iter().enumerate() {
+            for axis in 0..3 {
+                let scale = 0.5 * segments::BINS as f32;
+                let bin = |x: f32| ((scale + x * (scale / BOUNDS[axis])) as usize).min(segments::BINS - 1);
+                let base = axis * 2 * segments::BINS;
+                let present = |j: usize| {
+                    let row = MASKS + (base + j) * (MAX / 128) + id / 128;
+                    data[row][id / 32 % 4].to_bits() & (1 << (id % 32)) != 0
+                };
+                let lo = bin(ball.p[axis] - ball.radius);
+                let hi = bin(ball.p[axis] + ball.radius);
+                assert_eq!(present(lo), ball.radius > 0.);
+                assert_eq!(present(2 * segments::BINS - 1 - hi), ball.radius > 0.);
+            }
+        }
     }
 }
 
 pub(crate) fn shader() -> String {
     format!(
-        "const MAX_BALLS: u32 = {MAX}u;\nconst LIGHT_COUNT: u32 = {}u;\nconst STATUE_COUNT: u32 = {}u;\nconst PI: f32 = {};\n{}\n{}\n{}\n{}\n{}\n{}",
+        "const MAX_BALLS: u32 = {MAX}u;\nconst AXIS_BINS: u32 = {}u;\nconst LIGHT_COUNT: u32 = {}u;\nconst STATUE_COUNT: u32 = {}u;\nconst PI: f32 = {};\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+        segments::BINS,
         lights::COUNT,
         gallery::STATUES.len(),
         std::f32::consts::PI,
         include_str!("court.wgsl"),
+        include_str!("../shared/segments.wgsl"),
         include_str!("lights.wgsl"),
         include_str!("balls.wgsl"),
         include_str!("gallery.wgsl"),

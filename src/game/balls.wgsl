@@ -3,17 +3,25 @@ struct Hit {
     index: u32,
 }
 
-fn nearest(o: vec3f, d: vec3f, skip: u32) -> Hit {
+fn nearest(o: vec3f, d: vec3f, end: vec3f, skip: u32) -> Hit {
     var hit = Hit(1e5, MAX_BALLS);
-    for(var i=0u; i<u32(game.status.z); i++){
-        let b = game.balls[i].centre;
-        let v = b.xyz-o;
-        let along = dot(v,d);
-        let delta = v-d*along;
-        let h = b.w*b.w-dot(delta,delta);
-        if i != skip && h > 0.0 {
-            let t = along-sqrt(h);
-            if t>0.0 && t<hit.t { hit = Hit(t,i); }
+    for(var base=0u; base<u32(game.status.z); base+=128u){
+        let mask = segment_candidates(o,end,game.bounds.xyz,base/128u);
+        for(var w=0u; w<4u; w++){
+            var word = mask[w];
+            while word!=0u {
+                let i = base+w*32u+firstTrailingBit(word);
+                word &= word-1u;
+                let b = game.balls[i].centre;
+                let v = b.xyz-o;
+                let along = dot(v,d);
+                let delta = v-d*along;
+                let h = b.w*b.w-dot(delta,delta);
+                if i != skip && h > 0.0 {
+                    let t = along-sqrt(h);
+                    if t>0.0 && t<hit.t { hit = Hit(t,i); }
+                }
+            }
         }
     }
     return hit;

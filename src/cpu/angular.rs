@@ -13,6 +13,15 @@ pub trait RayIndex {
     fn candidates(&self, p: Vec3, d: Vec3) -> u32;
 }
 
+// All objects in this gallery lie in the unit box. A ray stops at its
+// first wall, even when the wall itself is a mirror.
+impl RayIndex for crate::shared::segments::Segments<1> {
+    fn candidates(&self, p: Vec3, d: Vec3) -> u32 {
+        let far = Vec3::select(d.cmpeq(Vec3::ZERO), Vec3::splat(f32::INFINITY), (d.signum() - p) / d);
+        self.candidates(p, p + d * far.min_element())[0]
+    }
+}
+
 pub struct Index {
     masks: Vec<u32>,
 }

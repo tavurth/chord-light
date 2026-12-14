@@ -80,7 +80,7 @@ impl Gallery {
 
     pub fn integrate<T>(
         &self,
-        index: Option<&Index>,
+        index: Option<&(impl RayIndex + Sync)>,
         size: usize,
         samples: u32,
         direct: bool,

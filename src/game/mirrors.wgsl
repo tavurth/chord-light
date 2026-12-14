@@ -76,7 +76,7 @@ fn trace_room(origin: vec3f, direction: vec3f, skip: u32, depth: u32) -> Path {
         var h = miss;
         if min(o.y,p.y)<=game.mirrors.y && min(o.z,p.z)<=game.viewport.z {
             // The first reflection can see the sphere it came from.
-            h = nearest(o,d,select(MAX_BALLS,skip,j==0u));
+            h = nearest(o,d,p,select(MAX_BALLS,skip,j==0u));
         }
         if max(o.z,p.z)>3.0*game.bounds.z {
             h = gallery_hit(o,d,h,wall.t);

@@ -11,6 +11,7 @@ struct Statue {
     centre: vec4f, // position, box width
     material: vec4f, // yaw cosine and sine, IOR (0 jade, -1 painted), enclosing radius
 }
+const MASK_GROUPS = MAX_BALLS/128u;
 struct Game {
     eye: vec4f,
     look: vec4f,
@@ -21,6 +22,7 @@ struct Game {
     balls: array<Ball, MAX_BALLS>,
     lights: array<Orb, LIGHT_COUNT>,
     statues: array<Statue, STATUE_COUNT>,
+    bins: array<vec4u, 6u*AXIS_BINS*MASK_GROUPS>,
     viewport: vec4f, // pixel width, height, furthest ball Z, secondary mirror limit
 }
 @group(0) @binding(0) var<uniform> game: Game;

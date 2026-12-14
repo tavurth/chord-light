@@ -6,4 +6,5 @@ pub mod metal;
 pub mod optics;
 mod path;
 pub mod sampling;
+pub(crate) mod segments;
 pub mod shells;

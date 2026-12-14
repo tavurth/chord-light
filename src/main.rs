@@ -22,13 +22,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     if uncapped && volume.as_deref() != Some("--spin") {
         return Err("--uncapped requires --spin".into());
     }
-    let mode = args.next_if(|s| matches!(s.as_str(), "--bundles" | "--compare" | "--glass" | "--shells" | "--mesh"));
+    let mode = args.next_if(|s| {
+        matches!(s.as_str(), "--bundles" | "--segments" | "--compare" | "--glass" | "--shells" | "--mesh")
+    });
     let model = if mode.as_deref() == Some("--mesh") { Some(args.next().ok_or("expected a PLY file")?) } else { None };
     let out = args.next().unwrap_or_else(|| "target/chordlight".into());
     let size = args.next().map(|s| s.parse()).transpose()?.unwrap_or(768);
     let samples = args.next().map(|s| s.parse()).transpose()?.unwrap_or(256);
     if args.next().is_some() {
-        return Err("usage: chordlight [--radiance|--transfer|--orbit|--gpu|--spin [--uncapped]] [--compare|--bundles|--glass|--shells|--mesh FILE.ply] [output_dir [size [samples_per_pixel]]]".into());
+        return Err("usage: chordlight [--radiance|--transfer|--orbit|--gpu|--spin [--uncapped]] [--compare|--segments|--bundles|--glass|--shells|--mesh FILE.ply] [output_dir [size [samples_per_pixel]]]".into());
     }
     if let Some(volume) = volume {
         if !matches!(mode.as_deref(), None | Some("--mesh" | "--shells")) {
@@ -52,6 +54,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if mode.as_deref() == Some("--glass") {
         return benchmarks::glass::run(Path::new(&out), size, samples);
+    }
+    if mode.as_deref() == Some("--segments") {
+        return benchmarks::gallery::segments(Path::new(&out), size, samples);
     }
     if mode.as_deref() == Some("--bundles") {
         return benchmarks::bundles::run(Path::new(&out), size, samples);
