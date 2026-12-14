@@ -82,7 +82,7 @@ fn sphere(p: vec3f, d: vec3f, hit: Hit) -> vec3f {
         // transmission. Thin edges retain the refracted background.
         var body = transmitted;
         if frost {
-            let diffuse = tint*(0.45 + 0.33*n.y + spill(p,n,0.45)) + vec3f(0.06,0.08,0.11);
+            let diffuse = tint*(0.45 + 0.33*n.y + spill(p,n,0.45,hit.index)) + vec3f(0.06,0.08,0.11);
             body = mix(transmitted,diffuse,1.0-exp(-2.6*distance));
         }
         if jade {
@@ -90,13 +90,13 @@ fn sphere(p: vec3f, d: vec3f, hit: Hit) -> vec3f {
             // the stone reaches the viewer most strongly through thin areas.
             let tau = distance*(vec3f(3.8)-3.15*tint);
             let direct = exp(-tau);
-            let front = local_light(n,tint)+tint*spill(p,n,0.72);
-            let back = tint*(vec3f(0.35)+spill(exit_point,outward,0.55))*exp(-0.52*tau);
+            let front = local_light(n,tint)+tint*spill(p,n,0.72,hit.index);
+            let back = tint*(vec3f(0.35)+spill(exit_point,outward,0.55,hit.index))*exp(-0.52*tau);
             body = mix(front+back,transmitted,direct);
         }
         color = mix(body,reflection,fresnel);
     } else {
-        color += tint*spill(p,n,0.06);
+        color += tint*spill(p,n,0.06,hit.index);
         if index < -1.5 {
             color += tint*(1.4+0.6*n.y);
         } else if index < 0.0 {
@@ -109,7 +109,7 @@ fn sphere(p: vec3f, d: vec3f, hit: Hit) -> vec3f {
 }
 
 fn floor_light(p: vec3f, ray: vec3f, aa: f32) -> vec3f {
-    var color = deck(p.xz,aa)+spill(p,vec3f(0,1,0),0.0);
+    var color = deck(p.xz,aa)+spill(p,vec3f(0,1,0),0.0,MAX_BALLS);
     var shade = 1.0;
     var glow = vec3f(0.0);
     for(var i=0u; i<u32(game.status.z); i++){

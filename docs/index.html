@@ -224,6 +224,7 @@ Contents <span id="current-section"></span>
 <h3>A lookup still needs a surface</h3>
 <p>Diffuse reuse spans radiosity (Goral et al., 1984) and irradiance caching (Ward et al., 1988). Here we keep a face directory. Each receiver has 256 directional links for up to six hits. A query interpolates four nearby values, excluding buried samples. Mirror views still trace their reflected rays. Interpolation and filtering soften some contact detail.</p>
 <p>In the initial pose, direct visibility took <strong>1.58 ms</strong> with inheritance and <strong>2.79 ms</strong> with individual segments. The masks matched. The complete field took <strong>39.88 ms</strong> to build for 25,757 receivers. Reading 65,536 <em>known</em> diffuse hits on one CPU thread took <strong>0.450 ms</strong>, including address calculation, interpolation and RGB writes.</p>
+<p><strong>Implementation update.</strong> The block timing below measures a full rebuild. The current CPU implementation can reuse unaffected links when one block or the mirror sphere moves.</p>
 <p>Generating a camera image adds visibility and sampling. At 256 samples per pixel the field took 265.44 ms against 3,384.94 ms for scalar paths, with linear RGB root mean square error (RMSE) of 0.01337. Moving the lamp cost 9.72 ms to update. Moving the block required a 34.23 ms rebuild. These are room measurements. Extending the hierarchy to a planet and its atmosphere remains open.</p>
 </section>
 </section>
@@ -361,6 +362,7 @@ Contents <span id="current-section"></span>
 <section id="moving-volumes" class="level3">
 <h3>Moving volumes</h3>
 <p>Each room has three moving spheres of light with a bright core and a soft halo. As in the quartic fog example by matejlou (2025), the shader integrates a radial density proportional to <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msup><mi>r</mi><mn>2</mn></msup><msup><mo stretchy="false" form="postfix">)</mo><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">(1-r^2)^2</annotation></semantics></math></span> inside the unit sphere. Clipping the chord at the next hit keeps a foreground ball in front of the glow. Reflection and transmission rays sample the same moving volumes.</p>
+<p><strong>Live demo update.</strong> The description below covers the v3.1 benchmark. In the live arena, moving balls now cast approximate soft shadows from each moving light. The shader combines per-light direction masks with segment masks to narrow the blocker search.</p>
 <p>The shader estimates coloured spill on nearby surfaces and checks the partition at the door. Individual balls do not cast shadows from each moving light. Clear balls in the starting layout use indices 1.33, 1.42, 1.52 and 1.76. Frosted glass blends a diffuse response with transmission. Jade approximates scattering from chord length and lighting at both ends.</p>
 </section>
 <section id="choosing-a-stopping-point" class="level3">

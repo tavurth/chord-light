@@ -132,6 +132,10 @@ Diffuse reuse spans radiosity (Goral et al., 1984) and irradiance caching (Ward 
 
 In the initial pose, direct visibility took **1.58 ms** with inheritance and **2.79 ms** with individual segments. The masks matched. The complete field took **39.88 ms** to build for 25,757 receivers. Reading 65,536 *known* diffuse hits on one CPU thread took **0.450 ms**, including address calculation, interpolation and RGB writes.
 
+~~~{=html}
+<p><strong>Implementation update.</strong> The block timing below measures a full rebuild. The current CPU implementation can reuse unaffected links when one block or the mirror sphere moves.</p>
+~~~
+
 Generating a camera image adds visibility and sampling. At 256 samples per pixel the field took 265.44 ms against 3,384.94 ms for scalar paths, with linear RGB root mean square error (RMSE) of 0.01337. Moving the lamp cost 9.72 ms to update. Moving the block required a 34.23 ms rebuild. These are room measurements. Extending the hierarchy to a planet and its atmosphere remains open.
 
 # B. How many dimensions does light need? {#how-many-dimensions-does-light-need}
@@ -253,6 +257,10 @@ The live arena moves the lights and the balls. A fixed image response would expi
 ## Moving volumes
 
 Each room has three moving spheres of light with a bright core and a soft halo. As in the quartic fog example by matejlou (2025), the shader integrates a radial density proportional to $(1-r^2)^2$ inside the unit sphere. Clipping the chord at the next hit keeps a foreground ball in front of the glow. Reflection and transmission rays sample the same moving volumes.
+
+~~~{=html}
+<p><strong>Live demo update.</strong> The description below covers the v3.1 benchmark. In the live arena, moving balls now cast approximate soft shadows from each moving light. The shader combines per-light direction masks with segment masks to narrow the blocker search.</p>
+~~~
 
 The shader estimates coloured spill on nearby surfaces and checks the partition at the door. Individual balls do not cast shadows from each moving light. Clear balls in the starting layout use indices 1.33, 1.42, 1.52 and 1.76. Frosted glass blends a diffuse response with transmission. Jade approximates scattering from chord length and lighting at both ends.
 

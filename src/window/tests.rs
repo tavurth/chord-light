@@ -49,6 +49,22 @@ fn viewer_frames() {
     let mut game = game::Game::default();
     court.draw(device, queue, &target, size, &game);
     let opening = save("game");
+    court.draw_shadow_control(device, queue, &target, size, &game, false);
+    let unshadowed = save("no-ball-shadows");
+    let changed = opening.iter().zip(&unshadowed).filter(|(a, b)| a != b).count();
+    println!("Moving-light shadows changed {changed} pixels");
+    assert!(changed > 0);
+    court.draw_shadow_control(device, queue, &target, size, &game, true);
+    assert!(opening == save("all-blockers"));
+    let mut crowded = game::Game::with_balls(256);
+    crowded.kick();
+    for _ in 0..5 {
+        crowded.advance(0.1);
+    }
+    court.draw(device, queue, &target, size, &crowded);
+    let moving_shadows = save("moving-shadows");
+    court.draw_shadow_control(device, queue, &target, size, &crowded, true);
+    assert!(moving_shadows == save("moving-all-blockers"));
     let mut walk = game::Game::with_balls(3);
     walk.key(KeyCode::KeyD, true);
     for _ in 0..7 {

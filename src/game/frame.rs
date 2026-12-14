@@ -17,7 +17,9 @@ const STATUE_OFFSET: usize = LIGHT_OFFSET + 2 * lights::COUNT;
 const CLOUD_OFFSET: usize = STATUE_OFFSET + 3 * gallery::STATUES.len();
 const SUPPORT: usize = CLOUD_OFFSET + 2 * CLOUDS.len();
 const MASKS: usize = SUPPORT + 5;
-const VIEWPORT: usize = MASKS + segments::ROWS * (MAX / 128);
+const SHADOWS: usize = MASKS + segments::ROWS * (MAX / 128);
+const VIEWPORT: usize = SHADOWS + lights::COUNT * lights::ROWS * (MAX / 128);
+const _: () = assert!(size_of::<Uniforms>() <= 65536);
 pub(crate) type Uniforms = [[f32; 4]; VIEWPORT + 1];
 
 pub(crate) const EMPTY: Uniforms = [[0.; 4]; VIEWPORT + 1];
@@ -49,6 +51,9 @@ impl Game {
             .to_array();
         }
         for (i, (p, radius, rgb)) in lights::sample(self.seed, self.ticks).into_iter().enumerate() {
+            let stride = lights::ROWS * (MAX / 128);
+            let start = SHADOWS + i * stride;
+            lights::blockers(&mut data[start..start + stride], p, radius, &self.balls);
             data[LIGHT_OFFSET + 2 * i] = p.extend(radius).to_array();
             data[LIGHT_OFFSET + 2 * i + 1] = rgb.extend(0.).to_array();
         }
@@ -75,7 +80,7 @@ impl Game {
             .filter_map(|(i, ball)| (ball.radius > 0.).then_some((i, ball.p, Vec3::splat(ball.radius))));
         let masks = segments::Segments::<{ MAX / 32 }>::build(BOUNDS, bounds);
         // Reinterpret bits only. WGSL reads this part of the buffer as vec4u.
-        for (dst, src) in data[MASKS..VIEWPORT].iter_mut().zip(masks.rows.as_flattened().chunks_exact(4)) {
+        for (dst, src) in data[MASKS..SHADOWS].iter_mut().zip(masks.rows.as_flattened().chunks_exact(4)) {
             *dst = std::array::from_fn(|i| f32::from_bits(src[i]));
         }
         data
@@ -109,9 +114,11 @@ fn moving_balls_survive_packed_masks() {
 
 pub(crate) fn shader() -> String {
     format!(
-        "const MAX_BALLS: u32 = {MAX}u;\nconst AXIS_BINS: u32 = {}u;\nconst LIGHT_COUNT: u32 = {}u;\nconst STATUE_COUNT: u32 = {}u;\nconst CLOUD_COUNT: u32 = {}u;\nconst PI: f32 = {};\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+        "const MAX_BALLS: u32 = {MAX}u;\nconst AXIS_BINS: u32 = {}u;\nconst LIGHT_COUNT: u32 = {}u;\nconst SHADOW_BINS: u32 = {}u;\nconst CORE: f32 = {};\nconst STATUE_COUNT: u32 = {}u;\nconst CLOUD_COUNT: u32 = {}u;\nconst PI: f32 = {};\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         segments::BINS,
         lights::COUNT,
+        lights::BINS,
+        lights::CORE,
         gallery::STATUES.len(),
         CLOUDS.len(),
         std::f32::consts::PI,
@@ -124,4 +131,23 @@ pub(crate) fn shader() -> String {
         include_str!("mirrors.wgsl"),
         include_str!("panel.wgsl")
     )
+}
+
+/// Force the shadow shader to examine every active ball, or none.
+/// The full scan also disables segment culling for primary rays since
+/// those masks are shared. The unshadowed control keeps primary masks.
+#[cfg(test)]
+pub(super) fn shadow_control(frame: &mut Uniforms, game: &Game, all: bool) {
+    let mut groups = [[0u32; 4]; MAX / 128];
+    if all {
+        for (id, b) in game.balls.iter().enumerate() {
+            if b.radius > 0. {
+                groups[id / 128][id / 32 % 4] |= 1 << (id % 32);
+            }
+        }
+    }
+    let start = if all { MASKS } else { SHADOWS };
+    for (row, mask) in frame[start..VIEWPORT].iter_mut().zip(groups.iter().cycle()) {
+        *row = mask.map(f32::from_bits);
+    }
 }

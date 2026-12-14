@@ -1,6 +1,8 @@
 //! Trace once per diffuse receiver and direction. A link carries the next
 //! diffuse address and a flag for a path through the convex mirror. Keep
 //! ceiling coordinates so a moving emitter can reuse those rays.
+mod motion;
+
 use crate::cpu::field::Directory;
 use crate::cpu::shadow::{self, LIGHTS};
 use crate::scene::cornell::{Room, Surface, MIRROR};
@@ -37,10 +39,13 @@ fn link(room: &Room, grid: &Directory, mut p: Vec3, mut dir: Vec3) -> u32 {
     MISS
 }
 
+fn directions(count: usize) -> Vec<Vec2> {
+    (0..count).map(|j| Vec2::new((j as f32 + 0.5) / count as f32, halton(j as u32, 2))).collect()
+}
+
 fn links(room: &Room, grid: &Directory, count: usize) -> Vec<u32> {
     let mut out = vec![MISS; grid.positions.len() * count];
-    let directions: Vec<_> =
-        (0..count).map(|j| Vec2::new((j as f32 + 0.5) / count as f32, halton(j as u32, 2))).collect();
+    let directions = directions(count);
     out.par_chunks_mut(count).enumerate().for_each(|(i, row)| {
         if grid.solid[i] {
             return;
@@ -84,23 +89,20 @@ impl Field {
         field
     }
 
-    pub fn update(&mut self, next: Room) {
+    pub fn update(&mut self, next: Room) -> usize {
         if next == self.room {
-            return;
+            return 0;
         }
         if next.blocks != self.room.blocks || next.sphere != self.room.sphere || next.radius != self.room.radius {
-            // Either end of a link can move. Even rays which previously
-            // escaped may now hit the new silhouette.
-            *self = Self::bake(next, self.side, self.count);
-        } else {
-            let moved = next.light_centre != self.room.light_centre || next.light_half != self.room.light_half;
-            self.room = next;
-            if moved {
-                self.solve();
-            }
-            // The field stores response to unit emission. Brightness and
-            // tint changes are applied at read time without touching it.
+            return self.move_geometry(next);
         }
+        let moved = next.light_centre != self.room.light_centre || next.light_half != self.room.light_half;
+        self.room = next;
+        if moved {
+            self.solve();
+        }
+        // Unit emission lets brightness and tint change at read time.
+        0
     }
 
     pub fn bytes(&self) -> usize {

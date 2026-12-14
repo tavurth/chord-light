@@ -221,8 +221,20 @@ same wall, every subpixel ray intersects that plane. The renderer keeps
 all samples and tests the ceiling light at each intersection.
 
 A change in light colour or intensity scales the response. Moving the
-panel rebuilds visibility and reuses links. Moving geometry rebuilds
-the field. The separate CPU lookup benchmark starts from known diffuse
+panel rebuilds visibility and reuses links. Moving one block or the mirror
+sphere [retraces links](src/cpu/transport/motion.rs) that could intersect
+the old or new geometry, including paths via the mirror. The field still
+updates direct visibility and propagates indirect lighting throughout
+the room. Resizing a block, changing its floor contact or editing both
+blocks triggers a fresh bake.
+
+Run `cargo test --locked --release motion_cost -- --ignored --nocapture`
+to compare ten updates against fresh bakes at side 64 and 256 directions.
+On an M4 Max, the block edit retraced 21.3% of links and took 15.98 ms
+versus 32.85 ms for a fresh bake. The sphere edit retraced 9.5% and took
+13.03 ms versus 32.77 ms. The test checks links and lighting for equality.
+
+The separate CPU lookup benchmark starts from known diffuse
 hits and includes addressing, interpolation and RGB writes. Its median
 and the visibility medians cover eleven runs each after a warmup.
 
@@ -853,8 +865,11 @@ on the simulation clock. Each has a bright core inside a soft halo.
 The [shader](src/game/lights.wgsl) integrates each sphere's emission
 along a ray up to the next surface, including reflected and refracted
 views. Nearby surfaces receive approximate coloured light with the
-partition blocking it outside the doorway. Balls occlude the visible
-volumes but do not cast individual shadows from these lights.
+partition blocking it outside the doorway. Balls also cast soft shadows
+on surfaces. Each frame, the CPU bins possible blockers by direction
+from each light. The shader intersects these masks with the segment
+masks, then estimates coverage by each remaining ball. Glass and jade
+tint transmitted light. This approximates direct lighting only.
 
 The [120 Hz simulation](src/game/mod.rs) handles gravity, wall bounces,
 ball collisions and contact with the player. [The arena shader](src/game/balls.wgsl)
@@ -868,7 +883,18 @@ For the current court, jade gallery and glass views, run
 `cargo test --release --features gpu -- gallery_cost --ignored --nocapture`.
 This measures 96 balls and six primary mirror bounces at 1536 × 1536,
 with two warmups and nine timed offscreen draws for each secondary limit.
-This test uses plain jade. The [gallery table](docs/rabbits.csv) predates
+This test uses plain jade. At two secondary bounces, median draw times
+on an M4 Max with Metal changed as follows from commit `944381f` to
+the build with ball shadows. These separate runs exclude simulation
+and presentation.
+
+| View | Before (ms) | With shadows (ms) |
+| --- | ---: | ---: |
+| Court | 3.176 | 4.378 |
+| Gallery | 14.156 | 15.194 |
+| Glass | 16.081 | 17.551 |
+
+The [gallery table](docs/rabbits.csv) predates
 the ball masks and clouds. Run `cargo test --locked --release --features gpu -- texture_cost --ignored --nocapture`
 to compare the two finishes on each shape at the same camera pose.
 

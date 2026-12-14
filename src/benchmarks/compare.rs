@@ -304,10 +304,10 @@ pub fn run(out: &Path, size: u32, samples: u32) -> Result<(), Box<dyn Error>> {
     pair(out, "light", &field, size, samples, "relight", ms)?;
     room.blocks[1].centre += Vec3::new(0.17, 0., -0.03);
     let start = Instant::now();
-    field.update(room);
+    let traced = field.update(room);
     let ms = start.elapsed().as_secs_f64() * 1e3;
-    println!("move block {ms:.3} ms, {:?}", field.stats);
-    pair(out, "block", &field, size, samples, "rebuild", ms)?;
+    println!("move block {ms:.3} ms, {traced} links retraced, {:?}", field.stats);
+    pair(out, "block", &field, size, samples, "update", ms)?;
     Ok(())
 }
 

@@ -35,7 +35,7 @@ fn volume(o: vec3f, d: vec3f, limit: f32) -> vec3f {
             let a = -t/r;
             let b = (limit-t)/r;
             let halo = chord(1.0-q,a,b);
-            let core = chord(1.0-16.0*q,4.0*a,4.0*b);
+            let core = chord(1.0-q/(CORE*CORE),a/CORE,b/CORE);
             light += orb.color.rgb*(0.68*halo+5.0*core)+vec3f(0.6*core*core);
         }
     }
@@ -53,19 +53,77 @@ fn blocked(p: vec3f, end: vec3f) -> bool {
     return false;
 }
 
-// Soft local illumination. Check the partition before adding spill light.
-fn spill(p: vec3f, n: vec3f, wrap: f32) -> vec3f {
+// Two projected masks per light. The same cell covers receivers at any
+// depth, so test the finite distance and penumbra at the actual hit.
+fn shadow_mask(i: u32, v: vec3f, group: u32) -> vec4u {
+    let a = abs(v);
+    let axis = select(select(2u,1u,a.y>=a.z),0u,a.x>=max(a.y,a.z));
+    let face = 2u*axis+u32(v[axis]<0.0);
+    let slope = vec2f(v[(axis+1u)%3u],v[(axis+2u)%3u])/a[axis];
+    let bins = vec2u(clamp((slope+1.0)*(0.5*f32(SHADOW_BINS)),vec2f(0),vec2f(f32(SHADOW_BINS-1u))));
+    let base = (i*6u+face)*2u*SHADOW_BINS;
+    return game.shadows[(base+bins.x)*MASK_GROUPS+group] &
+           game.shadows[(base+SHADOW_BINS+bins.y)*MASK_GROUPS+group];
+}
+
+fn visibility(p: vec3f, i: u32, v: vec3f, dist2: f32, skip: u32) -> vec3f {
+    let orb = game.lights[i];
+    let core = orb.centre.w*CORE;
+    if dist2<1e-8 || min(p.y,orb.centre.y-core)>game.mirrors.y ||
+       min(p.z,orb.centre.z-core)>game.viewport.z { return vec3f(1); }
+    var through = vec3f(1);
+    for(var base=0u; base<u32(game.status.z); base+=128u) {
+        var mask = shadow_mask(i,-v,base/128u);
+        if !any(mask!=vec4u(0)) { continue; }
+        // The segment to any point in the core stays in this box.
+        let lo = min(p,orb.centre.xyz-core);
+        let hi = max(p,orb.centre.xyz+core);
+        mask &= segment_candidates(lo,hi,game.bounds.xyz,base/128u);
+        // Visit only nonempty words and return as soon as the core is hidden.
+        while any(mask!=vec4u(0)) {
+            let w = select(select(select(3u,2u,mask.z!=0u),1u,mask.y!=0u),0u,mask.x!=0u);
+            let word = mask[w];
+            let id = base+w*32u+firstTrailingBit(word);
+            mask[w] = word & (word-1u);
+            if id==skip { continue; }
+            let b = game.balls[id];
+            let offset = b.centre.xyz-p;
+            let t = dot(offset,v)/dist2;
+            if t<=0.0 || t>=1.0 { continue; }
+            // Approximate the projected disk overlap. A small blocker
+            // can cover at most its area fraction of the bright core.
+            let r = b.centre.w;
+            let pen = max(0.0001,t*core);
+            let edge = r+pen;
+            let delta = offset-t*v;
+            let d2 = dot(delta,delta);
+            if d2>=edge*edge { continue; }
+            let coverage = (1.0-smoothstep(abs(r-pen),edge,sqrt(d2)))*min(1.0,r*r/(pen*pen));
+            var transmission = vec3f(0);
+            if b.finish.w>1.0 {
+                // Straight-through tint, without refractive caustics.
+                let gain = select(0.86,select(0.46,0.20,b.finish.w==3.0),b.finish.w>=2.5);
+                transmission = b.finish.rgb*gain;
+            }
+            through *= mix(vec3f(1),transmission,coverage);
+            if coverage==1.0 && b.finish.w<=1.0 { return vec3f(0); }
+        }
+    }
+    return through;
+}
+
+fn spill(p: vec3f, n: vec3f, wrap: f32, skip: u32) -> vec3f {
     var light = vec3f(0.0);
     for(var i=0u; i<LIGHT_COUNT; i++){
         let orb = game.lights[i];
         let v = orb.centre.xyz-p;
-        if blocked(p,orb.centre.xyz) { continue; }
-        let r2 = orb.centre.w*orb.centre.w;
         let dist2 = dot(v,v);
         let facing = dot(n,v)*inverseSqrt(max(dist2,0.01));
-        let diffuse = max(0.0,(facing+wrap)/(1.0+wrap));
+        if facing<=-wrap || blocked(p,orb.centre.xyz) { continue; }
+        let diffuse = (facing+wrap)/(1.0+wrap);
+        let r2 = orb.centre.w*orb.centre.w;
         let falloff = r2/(r2+dist2);
-        light += orb.color.rgb*(2.5*diffuse*falloff*falloff);
+        light += orb.color.rgb*(2.5*diffuse*falloff*falloff)*visibility(p,i,v,dist2,skip);
     }
     return light;
 }

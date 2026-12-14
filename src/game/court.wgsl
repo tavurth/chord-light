@@ -30,6 +30,7 @@ struct Game {
     clouds: array<Cloud, CLOUD_COUNT>,
     support: array<vec4f, 5>,
     bins: array<vec4u, 6u*AXIS_BINS*MASK_GROUPS>,
+    shadows: array<vec4u, LIGHT_COUNT*12u*SHADOW_BINS*MASK_GROUPS>,
     viewport: vec4f, // pixel width, height, furthest ball Z, secondary mirror limit
 }
 @group(0) @binding(0) var<uniform> game: Game;
@@ -129,8 +130,8 @@ fn walls(p: vec3f, aa: f32) -> vec3f {
 }
 
 fn room(p: vec3f, aa: f32) -> vec3f {
-    if p.y<0.0002 { return deck(p.xz,aa)+spill(p,vec3f(0,1,0),0.0); }
-    if p.y>game.bounds.y-0.0002 { return ceiling(p.xz,aa)+spill(p,vec3f(0,-1,0),0.0); }
+    if p.y<0.0002 { return deck(p.xz,aa)+spill(p,vec3f(0,1,0),0.0,MAX_BALLS); }
+    if p.y>game.bounds.y-0.0002 { return ceiling(p.xz,aa)+spill(p,vec3f(0,-1,0),0.0,MAX_BALLS); }
     let n = select(vec3f(0,0,-sign(p.z)),vec3f(-sign(p.x),0,0),abs(p.x)>=game.bounds.x-0.0002);
-    return walls(p,aa)+spill(p,n,0.0);
+    return walls(p,aa)+spill(p,n,0.0,MAX_BALLS);
 }

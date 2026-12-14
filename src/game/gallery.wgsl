@@ -98,7 +98,7 @@ fn shade_stone(p: vec3f, d: vec3f, s: Statue, q: vec3f, n: vec3f, travel: f32) -
     }
     let key = normalize(vec3f(-0.48,0.78,-0.39));
     let occlusion = clamp(field(s,q+local_dir(s,n)*0.055)*18.0,0.15,1.0);
-    let front = tint*(0.17+0.59*max(dot(n,key),0.0)+spill(p,n,0.64));
+    let front = tint*(0.17+0.59*max(dot(n,key),0.0)+spill(p,n,0.64,MAX_BALLS));
     let thin = exp(24.0*min(0.0,field(s,q-local_dir(s,n)*0.065)));
     let back = vec3f(0.12,0.63,0.31)*thin*(1.0-dot(n,key));
     let sheen = pow(1.0-clamp(-dot(n,d),0.0,1.0),3.0);

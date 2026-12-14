@@ -110,6 +110,22 @@ impl Court {
     }
 
     #[cfg(test)]
+    pub(crate) fn draw_shadow_control(
+        &self,
+        device: &Device,
+        queue: &Queue,
+        target: &TextureView,
+        size: u32,
+        game: &Game,
+        all: bool,
+    ) {
+        let mut frame = game.uniforms(size, size, &self.support);
+        super::frame::shadow_control(&mut frame, game, all);
+        queue.write_buffer(&self.state, 0, bytemuck::cast_slice(&frame));
+        screen::draw(device, queue, &self.pipeline, &self.group, target);
+    }
+
+    #[cfg(test)]
     pub(crate) fn draw_full_volume(
         &self,
         device: &Device,
