@@ -20,9 +20,12 @@ PDF page and an HTML section. The builder expands a line of the form
 `[[name other-name | Shared caption.]]` to adjacent PNGs in
 `docs/figures/`. Supply their text alternatives in `build.py`. The
 `{{arena}}`, `{{transfer}}` and `{{bundles}}` blocks use CSVs in `docs/`.
-The HTML comparison reads the same timing table. The two views are
-saved renders at 768 square. Their displayed timings come from separate
-1536-square draws of the same pose.
+The mirror plot and HTML comparison use the same timing table. The two
+views are saved renders at 768 square. Their displayed timings come from
+separate 1536-square draws of the same pose.
+
+The web-only `{{ray}}` illustration comes from `ray.html`. The reading layout
+is in `docs/article.css`. The arena and cover use `docs/report.css`.
 
 ## Refresh the web game
 

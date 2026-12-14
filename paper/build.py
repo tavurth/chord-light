@@ -3,6 +3,7 @@ import csv
 from html import escape
 from pathlib import Path
 import re
+import struct
 import subprocess
 import tempfile
 
@@ -30,6 +31,37 @@ TABLES = {
 }
 
 
+def arena_plot(head, rows):
+    """Plot the measurements on linear axes, with a label on each series."""
+    x0, x1, baseline = 36, 500, 254
+    depth = [int(row[0]) for row in rows]
+    top = 5 * (int(max(float(v) for row in rows for v in row[1:])) // 5 + 1)
+
+    def x(n):
+        return x0 + (x1 - x0) * n / max(depth)
+
+    def y(t):
+        return baseline - 220 * t / top
+
+    svg = ['<svg class="plot" viewBox="0 0 610 325" aria-hidden="true" fill="currentColor">',
+           '<text x="0" y="16">ms</text>']
+    for t in range(0, top + 1, 5):
+        svg.append(f'<path d="M{x0} {y(t):g}H{x1}" stroke="#c9ceca"/>'
+                   f'<text text-anchor="end" x="26" y="{y(t)+5:g}">{t}</text>')
+    for n in depth:
+        svg.append(f'<text text-anchor="middle" x="{x(n):g}" y="279">{n}</text>')
+    svg.append('<text text-anchor="middle" x="268" y="314">Mirror bounces</text>')
+    for i, color in enumerate(("#465465", "#076959", "#ae4825"), 1):
+        points = [(x(n), y(float(row[i]))) for n, row in zip(depth, rows)]
+        coords = " ".join(f"{a:g},{b:g}" for a, b in points)
+        svg.append(f'<polyline fill="none" stroke="{color}" stroke-width="2" points="{coords}"/>')
+        for a, b in points:
+            svg.append(f'<circle cx="{a:g}" cy="{b:g}" r="4" fill="{color}"/>')
+        label = escape(head[i].removesuffix(" (ms)"))
+        svg.append(f'<text x="512" y="{points[-1][1]+5:g}" fill="{color}">{label}</text>')
+    return "".join(svg) + "</svg>"
+
+
 def table(name, web):
     with (DOCS / (name + ".csv")).open(encoding="utf-8") as f:
         head, *rows = csv.reader(f)
@@ -37,15 +69,27 @@ def table(name, web):
         def row(values, tag):
             return "<tr>" + "".join(f"<{tag}>{escape(v)}</{tag}>" for v in values) + "</tr>"
         body = "".join(row(r, "td") for r in rows)
-        samples = ' <a class="csv" href="arena-samples.csv" download>Raw samples ↓</a>' if name == "arena" else ""
-        return (f'<div class="scroll"><table id="{name}"><caption>{TABLES[name]}</caption>'
+        samples = '<a href="arena-samples.csv" download>Raw samples ↓</a>' if name == "arena" else ""
+        plot = arena_plot(head, rows) if name == "arena" else ""
+        number = list(TABLES).index(name) + 1
+        return (f'<div class="dataset"><div class="table-label">Table {number:02}</div>'
+                f'<div class="table-title" id="{name}-title">{TABLES[name]}</div>{plot}'
+                f'<div class="scroll"><table id="{name}" aria-labelledby="{name}-title">'
                 f'<thead>{row(head, "th")}</thead><tbody>{body}</tbody></table></div>'
-                f'<a class="csv" href="{name}.csv" download>Download data · CSV ↓</a>{samples}')
+                f'<div class="downloads"><a href="{name}.csv" download>Download CSV ↓</a>{samples}</div></div>')
     fmt = "l" + "r" * (len(head) - 1)
     lines = [" & ".join(r) + r" \\" for r in rows]
     return "\n".join([r"\begin{center}\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}" + fmt + "@{}}",
                       r"\toprule", " & ".join(r"\textbf{" + h + "}" for h in head) + r" \\",
                       r"\midrule", *lines, r"\bottomrule\end{tabular*}\end{center}"])
+
+
+def image_tag(name, path, *, repeat=False):
+    # Reserve space before lazy loading so deep links stay on their section.
+    with (DOCS / path).open("rb") as f:
+        width, height = struct.unpack(">II", f.read(24)[16:])
+    alt = "" if repeat else escape(ALT[name])
+    return f'<img src="{path}" width="{width}" height="{height}" alt="{alt}" loading="lazy">'
 
 
 def figure(names, caption, number, web):
@@ -56,7 +100,7 @@ def figure(names, caption, number, web):
     if web:
         if names == "mirrors mirrors-64":
             views = "".join(
-                f'<a data-bounces="{depth}" href="{path}"><img src="{path}" alt="{ALT[name]}" loading="lazy"></a>'
+                f'<a data-bounces="{depth}" href="{path}">{image_tag(name, path)}</a>'
                 for name, path, depth in zip(images, paths, (6, 64))
             )
             return f"""<figure id="comparison">
@@ -69,10 +113,16 @@ def figure(names, caption, number, web):
 </div>
 <figcaption><b>Fig. {number:02}</b> The same mirror room at six and 64 bounces. Look between the repeated luminous frames. Times are native offscreen draws with 24 balls at 1536 × 1536 on an M4 Max.</figcaption>
 </figure>"""
-        items = "".join(f'<a href="{p}"><img src="{p}" alt="{ALT[i]}" loading="lazy"></a>'
-                        for i, p in zip(images, paths))
-        mode = "pair" if len(paths) > 1 else ("chart" if names == "glass-indices" else "strip")
-        return (f'<figure><div class="{mode}">{items}</div>'
+        mode = "pair" if len(images) > 1 else ("chart" if names == "glass-indices" else "strip")
+        # Show four panels as two rows on phones, keeping the full-resolution link.
+        split = names in {"base-strip", "gallery-bundles-strip", "shells-strip"}
+        items = []
+        for name, path in zip(images, paths):
+            views = image_tag(name, path)
+            if split:
+                views += image_tag(name, path, repeat=True)
+            items.append(f'<a href="{path}">{views}</a>')
+        return (f'<figure><div class="{mode}">{"".join(items)}</div>'
                 f'<figcaption><b>Fig. {number:02}</b> {escape(caption)}</figcaption></figure>')
     width = "0.47" if len(paths) == 2 else ("0.50" if names == "glass-indices" else "1")
     if names == "game slider":
@@ -88,7 +138,11 @@ def render(web):
 
     def custom(match):
         nonlocal counter
-        if match[3]:
+        if match[3] == "ray":
+            if not web:
+                return ""
+            block = (HERE / "ray.html").read_text(encoding="utf-8")
+        elif match[3]:
             block = table(match[3], web)
         else:
             counter += 1
@@ -100,7 +154,11 @@ def render(web):
     if web:
         command += ["--mathml", "--section-divs", "--shift-heading-level-by=1"]
     body = subprocess.run(command, input=md, text=True, capture_output=True, check=True).stdout
-    if not web:
+    if web:
+        # Keep trailing punctuation on the same line as an inline formula.
+        body = re.sub(r'<math display="inline".*?</math>[.,]?', r'<span class="formula">\g<0></span>', body)
+        body = body.replace('<p><strong>Keywords</strong> · ', '<p class="keywords"><strong>Keywords</strong> ')
+    else:
         body = body.replace("\n\\section{", "\n\\clearpage\n\\section{")
         body = body.replace(r"\begin{verbatim}", r"\begingroup\footnotesize\begin{verbatim}")
         body = body.replace(r"\end{verbatim}", r"\end{verbatim}\endgroup")

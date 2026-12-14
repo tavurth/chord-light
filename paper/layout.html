@@ -7,6 +7,7 @@
 <meta name="description" content="An illustrated study of reusing light transport across rays and frames, from a Cornell box to a real-time room of mirrors.">
 <title>Chordlight · Reusing Light Transport Across Rays and Frames</title>
 <link rel="stylesheet" href="report.css">
+<link rel="stylesheet" href="article.css">
 </head>
 <body id="top">
 <a class="skip" href="#abstract">Skip to paper</a>
@@ -64,7 +65,14 @@ Chordlight</a>
 <main>
 <aside>
 <nav aria-label="Contents">
-<p class="tag">In this paper</p>
+<a class="journal" href="#top">
+<svg aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.6">
+<circle cx="18" cy="18" r="15"/><path d="M3 18 27 6 20 33 3 18Z" stroke="#08685b"/><circle cx="27" cy="6" r="3.2" stroke="none" fill="#bd522d"/></svg>
+Chordlight</a>
+<button id="outline" hidden aria-expanded="false" aria-controls="chapters">
+Contents <span id="current-section"></span>
+</button>
+<div id="chapters">
 <a href="#abstract">Abstract</a>
 <a href="#where-the-tree-ends">Diffuse light</a>
 <a href="#how-many-dimensions-does-light-need">Dimensions of light</a>
@@ -76,9 +84,17 @@ Chordlight</a>
 <a href="#a-room-that-changes-every-frame">Mirror room</a>
 <a href="#the-cost-of-another-reflection">Measurements</a>
 <a href="#reproducing-the-experiments">Reproduction</a>
+</div>
 </nav>
 </aside>
 <article>
+<div class="imprint">
+<strong>William Harold Whitty</strong>
+<span>Independent researcher</span>
+<time datetime="2026-12-14">14 December 2026</time>
+<span>Preprint, version 1.0.0</span>
+<a href="https://zenodo.org/records/25172852">10.5281/zenodo.25172852</a>
+</div>
 %REPORT%
 </article>
 </main>
@@ -105,15 +121,44 @@ for (const b of controls.children) b.addEventListener('click', () => show(b));
 show(controls.firstElementChild);
 controls.parentElement.hidden = false;
 const chapters = Array.from(document.querySelectorAll('article > section'));
+const outline = document.querySelector('#outline');
+const contents = document.querySelector('#chapters');
+const links = Array.from(contents.querySelectorAll('a'));
+const currentLabel = document.querySelector('#current-section');
+outline.hidden = false;
+function toggleContents(open) {
+  outline.setAttribute('aria-expanded', String(open));
+}
+outline.onclick = () => toggleContents(outline.getAttribute('aria-expanded') === 'false');
+document.addEventListener('click', event => {
+  if (outline.getAttribute('aria-expanded') === 'true' && !outline.contains(event.target)) {
+    toggleContents(false);
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && outline.getAttribute('aria-expanded') === 'true') {
+    toggleContents(false);
+    outline.focus({preventScroll:true});
+  }
+});
+let active;
 function track() {
   let current = chapters[0];
-  for (const chapter of chapters) if (chapter.getBoundingClientRect().top <= 100) current = chapter;
-  for (const item of document.querySelectorAll('aside a')) {
-    if (item.hash === '#' + current.id) item.setAttribute('aria-current','location');
-    else item.removeAttribute('aria-current');
+  for (const chapter of chapters) {
+    if (chapter.getBoundingClientRect().top > 110) break;
+    current = chapter;
+  }
+  if (current === active) return;
+  active = current;
+  for (const item of links) {
+    if (item.hash === '#' + current.id) {
+      item.setAttribute('aria-current','location');
+      currentLabel.textContent = item.textContent;
+    } else item.removeAttribute('aria-current');
   }
 }
 window.addEventListener('scroll',track,{passive:true});
+window.addEventListener('resize',track);
 track();
 </script>
 <script src="arena.js"></script>

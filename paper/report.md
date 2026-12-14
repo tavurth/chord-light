@@ -46,6 +46,8 @@ A range of values for each coordinate describes a bundle. If its entire footprin
 
 Put two transparent sheets across the room. Mark where a ray crosses each sheet. Two marks, each with two coordinates, specify an oriented line once we choose a crossing order. In empty, clear space the radiance stays the same as we slide along it. The fifth coordinate appears redundant.
 
+{{ray}}
+
 Now put a ball between the sheets. Start just before the ball and the ray hits it. Start just beyond it and the ray misses. The two marks are unchanged. A first-hit query needs to know *where along the line the ray starts*. This is why the gallery retains depth. The two-sheet picture explains a possible reduction. The running program uses five coordinates.
 
 ## What about colour and time?

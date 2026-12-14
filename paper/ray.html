@@ -1,0 +1,35 @@
+<fieldset class="ray-study">
+<legend>Start the ray</legend>
+<label><input type="radio" name="origin" value="before" checked> Before the ball</label>
+<label><input type="radio" name="origin" value="after"> After the ball</label>
+<svg viewBox="0 0 240 122" aria-hidden="true">
+  <g stroke="#60716e" fill="#e1ebe6">
+    <path d="M10 33l26-14v74l-26 14z"/>
+    <path d="M204 33l26-14v74l-26 14z"/>
+  </g>
+  <g fill="currentColor" text-anchor="middle" font-size="12">
+    <text x="23" y="12">Sheet 1</text>
+    <text x="217" y="12">Sheet 2</text>
+  </g>
+  <circle cx="120" cy="63" r="31" fill="#f6dfcc" stroke="#aa542d"/>
+  <path d="M0 63H240" stroke="#52605f" stroke-dasharray="3 4"/>
+  <g fill="#25383a">
+    <circle cx="23" cy="63" r="3"/><circle cx="217" cy="63" r="3"/>
+  </g>
+  <g fill="#076959">
+    <g class="before">
+      <circle cx="48" cy="63" r="4"/>
+      <path d="M48 61.5H78V57L89 63 78 69v-4.5H48Z"/>
+    </g>
+    <g class="after">
+      <circle cx="172" cy="63" r="4"/>
+      <path d="M172 61.5H228V57L239 63 228 69v-4.5H172Z"/>
+    </g>
+  </g>
+</svg>
+<div aria-live="polite">
+  <span class="before">The ray hits the near surface.</span>
+  <span class="after">The ball is behind the ray’s origin. The ray misses it.</span>
+  The marks on the two sheets stay fixed.
+</div>
+</fieldset>
