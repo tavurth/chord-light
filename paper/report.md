@@ -46,7 +46,7 @@ Müller et al. (2021) train a cache during rendering. Xing et al. (2024) use wav
 
 ## Scope of comparison
 
-We measure changes within one renderer. Published systems differ in geometry, materials, sampling and hardware. We do not rank Chordlight against Embree, learned caches or other production systems. That would require matched scenes, image error targets and accounting for preprocessing and updates in each system.
+We measure changes within one renderer. Published systems differ in geometry, materials, sampling and hardware. We do not rank Rayloom against Embree, learned caches or other production systems. That would require matched scenes, image error targets and accounting for preprocessing and updates in each system.
 
 # Approach
 
@@ -158,7 +158,7 @@ Now put a ball between the sheets. Start just before the ball and the ray hits i
 
 ## What about colour and time?
 
-A spectral description can add wavelength and time, giving $L(x,y,z,a,b,\lambda,t)$. Chordlight stores RGB values and updates a scene clock. It samples neither a wavelength axis nor a history of scenes. Even one extra coordinate with 32 bins multiplies a dense table by 32. The practical question is whether a particular answer depends on that coordinate at all.
+A spectral description can add wavelength and time, giving $L(x,y,z,a,b,\lambda,t)$. Rayloom stores RGB values and updates a scene clock. It samples neither a wavelength axis nor a history of scenes. Even one extra coordinate with 32 bins multiplies a dense table by 32. The practical question is whether a particular answer depends on that coordinate at all.
 
 # C. A volume of rays {#a-volume-of-rays}
 
@@ -448,17 +448,17 @@ In the Cornell room we changed both blocks, the mirror and the lamp together ove
 
 # Reproducing the experiments
 
-Run these commands from the [Chordlight repository](https://github.com/tavurth/chord-light) with Rust and Cargo. The built-in scenes ship with the code. If font discovery fails, set `CORNELL_FONT` to a TrueType file.
+Run these commands from the [Rayloom repository](https://github.com/tavurth/chord-light) with Rust and Cargo. The built-in scenes ship with the code. If font discovery fails, set `CORNELL_FONT` to a TrueType file.
 
 ~~~sh
 cargo test --locked --release glass_ablation -- --ignored --nocapture
 cargo test --locked --release --features gpu
-cargo run --release -- --compare target/chordlight 768 256
-cargo run --release -- --bundles target/chordlight 768 256
-cargo run --release -- --transfer --shells target/chordlight 768 256
-cargo run --release -- --operators target/chordlight 384
-cargo run --release -- --streams target/chordlight 384
-cargo run --release --features gpu -- --cloud-gpu target/chordlight 640
+cargo run --release -- --compare target/rayloom 768 256
+cargo run --release -- --bundles target/rayloom 768 256
+cargo run --release -- --transfer --shells target/rayloom 768 256
+cargo run --release -- --operators target/rayloom 384
+cargo run --release -- --streams target/rayloom 384
+cargo run --release --features gpu -- --cloud-gpu target/rayloom 640
 cargo run --release --features gpu -- --spin --shells --uncapped
 ~~~
 
@@ -482,7 +482,7 @@ In the viewer, Left and Right select meshes, Space pauses the orbit and Tab cycl
 
 The repository README maps experiments to files and describes the closed PLY workflow. The gallery includes derived data and images of the Stanford Bunny under [separate terms](https://graphics.stanford.edu/data/3Dscanrep/). The source scan is omitted.
 
-The experiments began in Cascade (checkpoint `7d4a29d4`). Chordlight adds empty-room controls and repeat runs. Compare CPU timings within each experiment. The static field, turntable and arena use different approximations and bounded paths.
+The experiments began in Cascade (checkpoint `7d4a29d4`). Rayloom adds empty-room controls and repeat runs. Compare CPU timings within each experiment. The static field, turntable and arena use different approximations and bounded paths.
 
 # References
 

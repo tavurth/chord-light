@@ -205,9 +205,9 @@ The two map policies matched full float32 transfer on all 147,456 queries across
 The GPU test compares the current glass shader with a reference that traces transmission immediately at each exit. It checks ten fixed views and six moving views byte for byte before timing.
 
 ```sh
-cargo test --locked --release --features gpu --bin chordlight gallery_frames -- --ignored --nocapture
-GALLERY_SIZE=769 GALLERY_CHECK_ONLY=1 cargo test --locked --release --features gpu --bin chordlight gallery_frames -- --ignored --nocapture
-GALLERY_PROFILE=1 cargo test --locked --release --features gpu --bin chordlight gallery_frames -- --ignored --nocapture
+cargo test --locked --release --features gpu --bin rayloom gallery_frames -- --ignored --nocapture
+GALLERY_SIZE=769 GALLERY_CHECK_ONLY=1 cargo test --locked --release --features gpu --bin rayloom gallery_frames -- --ignored --nocapture
+GALLERY_PROFILE=1 cargo test --locked --release --features gpu --bin rayloom gallery_frames -- --ignored --nocapture
 ```
 
 The default size is 1536². Profiling times two additional controls that skip clouds on camera rays or on every ray. Both change the image and run only after the equality checks.

@@ -10,5 +10,5 @@ https://commons.wikimedia.org/wiki/File:MSR-Marc_Aur%C3%A8le-Ra61b.stl
 Original binary STL
 https://upload.wikimedia.org/wikipedia/commons/d/d1/MSR-Marc_Aur%C3%A8le-Ra61b.stl
 
-Chordlight rotated and scaled the geometry and converted it to a 128 × 128 × 128
+Rayloom rotated and scaled the geometry and converted it to a 128 × 128 × 128
 signed distance field. See tools/roman.py for the reproducible conversion.

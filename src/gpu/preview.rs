@@ -149,12 +149,12 @@ impl Preview {
 }
 
 #[test]
-#[ignore = "GPU preview benchmark, requires target/chordlight/bunny.ply"]
+#[ignore = "GPU preview benchmark, requires target/rayloom/bunny.ply"]
 fn gpu_preview() {
     use super::{geometry, Timer, JADE};
     use crate::benchmarks::strip::{self, Caption, Shot};
     use std::{path::Path, time::Instant};
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     let timer = Timer::new().unwrap();
     let (device, queue) = (&timer.device, &timer.queue);
     let (_, bench, grid, triangles) = geometry(Some(&out.join("bunny.ply")), &out, 768, 256).unwrap();

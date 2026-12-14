@@ -63,6 +63,6 @@ valid = (distance < 2) & (inside[tuple(near.T)] == (projection < 0))
 field[tuple(near[valid].T)] = projection[valid]
 field = ndimage.gaussian_filter(field, 0.62)
 # R8Unorm, eight levels per voxel, X fastest for WebGPU.
-out = Path(__file__).resolve().parents[1] / "target/chordlight/stanford-bunny-python.sdf"
+out = Path(__file__).resolve().parents[1] / "target/rayloom/stanford-bunny-python.sdf"
 out.parent.mkdir(exist_ok=True)
 np.clip(np.rint(127.5 + 8 * field), 0, 255).astype(np.uint8).T.tofile(out)

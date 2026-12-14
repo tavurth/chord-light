@@ -1,4 +1,4 @@
-"""Bake the Musée Saint-Raymond Marcus Aurelius scan into Chordlight's R8 format.
+"""Bake the Musée Saint-Raymond Marcus Aurelius scan into Rayloom's R8 format.
 
 From the repository root:
     curl -fL https://upload.wikimedia.org/wikipedia/commons/d/d1/MSR-Marc_Aur%C3%A8le-Ra61b.stl -o /tmp/marcus.stl

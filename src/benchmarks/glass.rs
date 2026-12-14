@@ -31,7 +31,7 @@ pub fn run(out: &Path, size: u32, samples: u32) -> Result<(), Box<dyn Error>> {
 #[test]
 #[ignore = "renders the optical bench comparison"]
 fn render_glass() {
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     run(&out, 768, 256).unwrap();
 }
 

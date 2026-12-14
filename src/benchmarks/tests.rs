@@ -75,7 +75,7 @@ fn linear_light_scales_with_the_emitter() {
 #[test]
 #[ignore = "writes the full reference pair for visual review"]
 fn render_reference() {
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     super::render(&out, 768, 2048).unwrap();
 }
 

@@ -1,19 +1,19 @@
-# Chordlight
+# Rayloom
 
 **Working draft after v3.1 · 14 December 2026**
 
-Read the [PDF](docs/chordlight.pdf) or open the [illustrated study](docs/index.html). This revision includes a [prior-art review](paper/prior-art.md), a controlled glass benchmark and the [paired measurements](docs/glass-ablation.csv). Appendices Q and R cover [moving-light timings](docs/shadows.csv) and checks on unfamiliar geometry. The preprint and software have independent version numbers.
+Read the [PDF](docs/rayloom.pdf) or open the [illustrated study](docs/index.html). This revision includes a [prior-art review](paper/prior-art.md), a controlled glass benchmark and the [paired measurements](docs/glass-ablation.csv). Appendices Q and R cover [moving-light timings](docs/shadows.csv) and checks on unfamiliar geometry. The preprint and software have independent version numbers.
 
 [![Preprint DOI (all versions)](https://zenodo.org/badge/DOI/10.5281/zenodo.25172851.svg)](https://doi.org/10.5281/zenodo.25172851)
 
-**[▶ Play here](https://tavurth.github.io/chord-light/)** · [Read the illustrated report](https://tavurth.github.io/chord-light/#abstract) · [Download the PDF](docs/chordlight.pdf) · [Rebuild the publication](paper/README.md)
+**[▶ Play here](https://tavurth.github.io/chord-light/)** · [Read the illustrated report](https://tavurth.github.io/chord-light/#abstract) · [Download the PDF](docs/rayloom.pdf) · [Rebuild the publication](paper/README.md)
 
 How much light transport can a renderer reuse? Compare a scalar reference
 with cached light, bundles of rays and an interactive GPU preview.
 Kick balls into a room of mirrors and walk through a cloud shaped like the Stanford Bunny.
 
 <a href="https://tavurth.github.io/chord-light/">
-  <img src="docs/figures/cloud-court.png" width="49%" alt="Play Chordlight on the court with glass balls and a cloud rabbit">
+  <img src="docs/figures/cloud-court.png" width="49%" alt="Play Rayloom on the court with glass balls and a cloud rabbit">
   <img src="docs/figures/cloud-gallery.png" width="49%" alt="Explore the mirrored gallery with jade, porcelain and cloud rabbits">
 </a>
 
@@ -34,6 +34,8 @@ setup, submission and GPU completion at 1536 × 1536. See the
 [measurement record](paper/README.md#measurement-record) for revisions and samples.
 
 ## Citation for the released preprint
+
+Rayloom was published under its former name in version 3.1. Use the original title when citing that edition.
 
 Whitty, W. H. (2026). *Chordlight: Reusing Light Transport Across Rays and Frames*
 (Version 3.1) [Preprint].
@@ -57,7 +59,7 @@ cargo run --locked --release --features gpu -- --spin --shells
 
 Press **G** for the arena, **S** to back through the mirror doorway and
 **J** for the jade gallery. **Tab** opens the sliders. **N** shuffles the extra balls and lights.
-For a short CPU-only example try `cargo run --locked --release -- --glass target/chordlight 256 8`.
+For a short CPU-only example try `cargo run --locked --release -- --glass target/rayloom 256 8`.
 Full benchmark settings take longer. The built-in scenes need no external models.
 
 ## Play in a browser
@@ -95,7 +97,7 @@ Start with a scene name and follow it across folders. For example,
 `shells` means the closed triangle meshes used to study scattering.
 
 ```text
-chordlight/
+rayloom/
 ├── README.md               Experiments, commands and limitations
 ├── docs/                   GitHub Pages site, images and PDF
 ├── paper/                  Source and publication templates
@@ -149,7 +151,7 @@ chordlight/
 From the repository root, render the six scene comparisons and the relighting strip with
 
 ```sh
-cargo run --release -- --compare target/chordlight 768 256
+cargo run --release -- --compare target/rayloom 768 256
 ```
 
 The last three arguments are the output directory, square image width
@@ -281,7 +283,7 @@ uses a single 32-bit hit mask. The arena has its own fixed GPU layout.
   angular index remains available in the mirror experiment.
 
 ```sh
-cargo run --locked --release -- --segments target/chordlight 256 16
+cargo run --locked --release -- --segments target/rayloom 256 16
 cargo test --locked --release -- reflected_paths_match_full_scan
 cargo test --locked --release --features gpu -- shared_interior --nocapture
 ```
@@ -305,10 +307,10 @@ orders. A coloured medium needs separate colour responses. Changing
 the density, material or set of sky patterns requires a new bake.
 
 ```sh
-cargo run --locked --release -- --streams target/chordlight 384
-cargo run --locked --release -- --cloud target/chordlight 640
-cargo run --locked --release --features gpu -- --cloud-gpu target/chordlight 640
-cargo run --locked --release --features gpu -- --bake-cloud target/chordlight
+cargo run --locked --release -- --streams target/rayloom 384
+cargo run --locked --release -- --cloud target/rayloom 640
+cargo run --locked --release --features gpu -- --cloud-gpu target/rayloom 640
+cargo run --locked --release --features gpu -- --bake-cloud target/rayloom
 ```
 
 The first command rotates the sky and camera independently. The next
@@ -335,7 +337,7 @@ for timings including reflections and glass.
 ## Two-way transport through a volume
 
 ```sh
-cargo run --locked --release -- --operators target/chordlight 384
+cargo run --locked --release -- --operators target/rayloom 384
 cargo test --locked --release operators
 ```
 
@@ -493,8 +495,8 @@ softboxes and an amber strip. Both use the same triangle and volume
 transport code. Example runs from the repository root follow.
 
 ```sh
-cargo run --release -- --shells target/chordlight 768 256
-cargo run --release -- --mesh target/chordlight/bunny.ply target/chordlight 768 256
+cargo run --release -- --shells target/rayloom 768 256
+cargo run --release -- --mesh target/rayloom/bunny.ply target/rayloom 768 256
 ```
 
 The full rendering tests are `render_shells` and `render_mesh`. The latter expects the optional scan at the path above.
@@ -512,9 +514,9 @@ has a filled chin and a flat base. Fetch it separately for a local
 research run. The renderer never downloads anything.
 
 ```sh
-mkdir -p target/chordlight
-curl --fail --location 'https://raw.githubusercontent.com/3DLIRIOUS/MeshLabXML/master/models/bunny_flat(1Z).ply' -o target/chordlight/bunny.ply
-shasum -a 256 target/chordlight/bunny.ply
+mkdir -p target/rayloom
+curl --fail --location 'https://raw.githubusercontent.com/3DLIRIOUS/MeshLabXML/master/models/bunny_flat(1Z).ply' -o target/rayloom/bunny.ply
+shasum -a 256 target/rayloom/bunny.ply
 ```
 
 The tested 64,566 triangle file has SHA-256
@@ -743,7 +745,7 @@ Build the optional GPU renderer and open the local research mesh with
 
 ```sh
 cargo build --release --features gpu
-target/release/chordlight --spin --mesh target/chordlight/bunny.ply
+target/release/rayloom --spin --mesh target/rayloom/bunny.ply
 ```
 
 The default window is 768 logical pixels square. Rendering follows its
@@ -770,7 +772,7 @@ camera path, distinct from the directions used to bake each probe.
 
 ### Running independently of display refresh
 
-`target/release/chordlight --spin --shells --uncapped` removes the 60 fps
+`target/release/rayloom --spin --shells --uncapped` removes the 60 fps
 application timer for orbit and play. The viewer requests Immediate
 presentation first, then Mailbox. If only FIFO is supported, presentation
 still waits for display refresh. The console prints the selected mode and
@@ -788,7 +790,7 @@ cargo run --release --features gpu -- --spin --shells
 ```
 
 After a release build you can also run
-`target/release/chordlight --spin --shells`. Press **G** to enter the
+`target/release/rayloom --spin --shells`. Press **G** to enter the
 arena. Kick all three gold balls into the amber goal. The illuminated
 ring marks the ball in reach, and the lights above the goal count scores.
 
@@ -849,10 +851,10 @@ the three fields once at startup. To reproduce the rabbit from Stanford's archiv
 with Rust, run from the repository root.
 
 ```sh
-mkdir -p target/chordlight
-curl -fLsS https://graphics.stanford.edu/pub/3Dscanrep/bunny.tar.gz -o target/chordlight/bunny.tar.gz
-tar -xOf target/chordlight/bunny.tar.gz bunny/reconstruction/bun_zipper.ply > target/chordlight/bun_zipper.ply
-cargo run --release --example bake_bunny -- target/chordlight/bun_zipper.ply docs/models/stanford-bunny.sdf
+mkdir -p target/rayloom
+curl -fLsS https://graphics.stanford.edu/pub/3Dscanrep/bunny.tar.gz -o target/rayloom/bunny.tar.gz
+tar -xOf target/rayloom/bunny.tar.gz bunny/reconstruction/bun_zipper.ply > target/rayloom/bun_zipper.ply
+cargo run --release --example bake_bunny -- target/rayloom/bun_zipper.ply docs/models/stanford-bunny.sdf
 ```
 
 The [converter](examples/bake_bunny.rs) caps scan holes, classifies whole

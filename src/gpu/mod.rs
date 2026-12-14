@@ -115,9 +115,9 @@ pub fn run(input: Option<&Path>, out: &Path, size: u32, samples: u32) -> Result<
 }
 
 #[test]
-#[ignore = "GPU benchmark, requires target/chordlight/bunny.ply"]
+#[ignore = "GPU benchmark, requires target/rayloom/bunny.ply"]
 fn gpu_lookup() {
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     run(None, &out, 768, 256).unwrap();
     run(Some(&out.join("bunny.ply")), &out, 768, 256).unwrap();
 }

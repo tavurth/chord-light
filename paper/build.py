@@ -208,14 +208,14 @@ def previews():
 
 def pdf(version=None):
     tex = render(False)
-    output = DOCS / "chordlight.pdf"
+    output = DOCS / "rayloom.pdf"
     if version:
         if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
             raise ValueError("Expected a numeric publication version such as 3.2")
         tex = re.sub(r"Working draft after v[0-9.]+", f"Preprint v{version}", tex)
-        output = HERE.parent / "target" / "publication" / f"chordlight-v{version}.pdf"
+        output = HERE.parent / "target" / "publication" / f"rayloom-v{version}.pdf"
     with tempfile.TemporaryDirectory() as work:
-        source = Path(work) / "chordlight.tex"
+        source = Path(work) / "rayloom.tex"
         source.write_text(tex, encoding="utf-8")
         figures = Path(work) / "figures"
         figures.mkdir()

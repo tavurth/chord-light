@@ -5,7 +5,7 @@
 <meta name="darkreader-lock" content="true">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="An illustrated study of reusing light transport across rays and frames, from a Cornell box to a real-time room of mirrors.">
-<title>Chordlight · Reusing Light Transport Across Rays and Frames</title>
+<title>Rayloom · Reusing Light Transport Across Rays and Frames</title>
 <link rel="stylesheet" href="report.css">
 <link rel="stylesheet" href="article.css">
 </head>
@@ -17,12 +17,12 @@
 <a class="wordmark" href="#top">
 <svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.65">
 <circle cx="18" cy="18" r="15"/><path d="M3 18 27 6 20 33 3 18Z" stroke="#7ef0db"/><circle cx="27" cy="6" r="3" stroke="none" fill="#ffac8e"/></svg>
-Chordlight</a>
+Rayloom</a>
 <div>
 <a class="run" href="#reproducing-the-experiments">Run it</a>
 <a href="https://doi.org/10.5281/zenodo.25172851">Zenodo (all versions)</a>
 <a href="https://github.com/tavurth/chord-light">GitHub</a>
-<a class="download" href="chordlight.pdf" download><span>Paper </span>PDF ↓</a>
+<a class="download" href="rayloom.pdf" download><span>Paper </span>PDF ↓</a>
 </div>
 </nav>
 <div class="hero">
@@ -72,7 +72,7 @@ Chordlight</a>
 <a class="journal" href="#top">
 <svg aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.6">
 <circle cx="18" cy="18" r="15"/><path d="M3 18 27 6 20 33 3 18Z" stroke="#08685b"/><circle cx="27" cy="6" r="3.2" stroke="none" fill="#bd522d"/></svg>
-Chordlight</a>
+Rayloom</a>
 <button id="outline" hidden aria-expanded="false" aria-controls="chapters">
 Contents <span id="current-section"></span>
 </button>
@@ -155,7 +155,7 @@ Contents <span id="current-section"></span>
 </section>
 <section id="scope-of-comparison" class="level3">
 <h3>Scope of comparison</h3>
-<p>We measure changes within one renderer. Published systems differ in geometry, materials, sampling and hardware. We do not rank Chordlight against Embree, learned caches or other production systems. That would require matched scenes, image error targets and accounting for preprocessing and updates in each system.</p>
+<p>We measure changes within one renderer. Published systems differ in geometry, materials, sampling and hardware. We do not rank Rayloom against Embree, learned caches or other production systems. That would require matched scenes, image error targets and accounting for preprocessing and updates in each system.</p>
 </section>
 </section>
 <section id="approach" class="level2">
@@ -282,7 +282,7 @@ Contents <span id="current-section"></span>
 </section>
 <section id="what-about-colour-and-time" class="level3">
 <h3>What about colour and time?</h3>
-<p>A spectral description can add wavelength and time, giving <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>z</mi><mo>,</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo>,</mo><mi>λ</mi><mo>,</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">L(x,y,z,a,b,\lambda,t)</annotation></semantics></math>.</span> Chordlight stores RGB values and updates a scene clock. It samples neither a wavelength axis nor a history of scenes. Even one extra coordinate with 32 bins multiplies a dense table by 32. The practical question is whether a particular answer depends on that coordinate at all.</p>
+<p>A spectral description can add wavelength and time, giving <span class="formula"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>z</mi><mo>,</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo>,</mo><mi>λ</mi><mo>,</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">L(x,y,z,a,b,\lambda,t)</annotation></semantics></math>.</span> Rayloom stores RGB values and updates a scene clock. It samples neither a wavelength axis nor a history of scenes. Even one extra coordinate with 32 bins multiplies a dense table by 32. The practical question is whether a particular answer depends on that coordinate at all.</p>
 </section>
 </section>
 <section id="a-volume-of-rays" class="level2">
@@ -513,15 +513,15 @@ Contents <span id="current-section"></span>
 </section>
 <section id="reproducing-the-experiments" class="level2">
 <h2>Reproducing the experiments</h2>
-<p>Run these commands from the <a href="https://github.com/tavurth/chord-light">Chordlight repository</a> with Rust and Cargo. The built-in scenes ship with the code. If font discovery fails, set <code>CORNELL_FONT</code> to a TrueType file.</p>
+<p>Run these commands from the <a href="https://github.com/tavurth/chord-light">Rayloom repository</a> with Rust and Cargo. The built-in scenes ship with the code. If font discovery fails, set <code>CORNELL_FONT</code> to a TrueType file.</p>
 <pre class="sh"><code>cargo test --locked --release glass_ablation -- --ignored --nocapture
 cargo test --locked --release --features gpu
-cargo run --release -- --compare target/chordlight 768 256
-cargo run --release -- --bundles target/chordlight 768 256
-cargo run --release -- --transfer --shells target/chordlight 768 256
-cargo run --release -- --operators target/chordlight 384
-cargo run --release -- --streams target/chordlight 384
-cargo run --release --features gpu -- --cloud-gpu target/chordlight 640
+cargo run --release -- --compare target/rayloom 768 256
+cargo run --release -- --bundles target/rayloom 768 256
+cargo run --release -- --transfer --shells target/rayloom 768 256
+cargo run --release -- --operators target/rayloom 384
+cargo run --release -- --streams target/rayloom 384
+cargo run --release --features gpu -- --cloud-gpu target/rayloom 640
 cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
 <p>Use v1.0.0 for the original mirror table. At <code>6be6aa5</code> run <code>shared_interior</code> and <code>gallery_cost</code>. Compare <code>mirror_cost</code> at <code>00092a3</code> and <code>cdce50f</code>. Use <code>texture_cost</code> at <code>7e37a65</code> for finishes. Run each GPU test separately, substituting the test name below.</p>
 <pre class="sh"><code>cargo test --release --features gpu viewer_frames -- --ignored --nocapture</code></pre>
@@ -537,7 +537,7 @@ cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
 <section id="source-and-scope" class="level3">
 <h3>Source and scope</h3>
 <p>The repository README maps experiments to files and describes the closed PLY workflow. The gallery includes derived data and images of the Stanford Bunny under <a href="https://graphics.stanford.edu/data/3Dscanrep/">separate terms</a>. The source scan is omitted.</p>
-<p>The experiments began in Cascade (checkpoint <code>7d4a29d4</code>). Chordlight adds empty-room controls and repeat runs. Compare CPU timings within each experiment. The static field, turntable and arena use different approximations and bounded paths.</p>
+<p>The experiments began in Cascade (checkpoint <code>7d4a29d4</code>). Rayloom adds empty-room controls and repeat runs. Compare CPU timings within each experiment. The static field, turntable and arena use different approximations and bounded paths.</p>
 </section>
 </section>
 <section id="references" class="level2">
@@ -585,10 +585,10 @@ cargo run --release --features gpu -- --spin --shells --uncapped</code></pre>
 </article>
 </main>
 <footer>
-<a href="#top">Chordlight ↑</a>
+<a href="#top">Rayloom ↑</a>
 <a href="https://doi.org/10.5281/zenodo.25172851">DOI 10.5281/zenodo.25172851</a>
 <a href="https://github.com/tavurth/chord-light/issues">Report an issue on GitHub</a>
-<a href="chordlight.pdf">Open the PDF ↗</a>
+<a href="rayloom.pdf">Open the PDF ↗</a>
 <a href="models/roman-LICENSE.txt">Marcus Aurelius · Musée Saint-Raymond / IMA Solutions · CC0</a>
 <a href="models/LICENSE.txt">Stanford Bunny · Stanford University Computer Graphics Laboratory · Model terms</a>
 </footer>

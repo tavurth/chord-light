@@ -86,21 +86,21 @@ fn mesh_beams_match_scalar_even_after_scattering() {
 #[test]
 #[ignore = "timed CPU render of procedural closed meshes"]
 fn render_shells() {
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     run(None, &out, 768, 256).unwrap();
 }
 
 #[test]
-#[ignore = "requires a local binary PLY in target/chordlight/bunny.ply"]
+#[ignore = "requires a local binary PLY in target/rayloom/bunny.ply"]
 fn render_mesh() {
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     run(Some(&out.join("bunny.ply")), &out, 768, 256).unwrap();
 }
 
 #[test]
-#[ignore = "full linear scattering comparisons, requires target/chordlight/bunny.ply"]
+#[ignore = "full linear scattering comparisons, requires target/rayloom/bunny.ply"]
 fn compare_scattering() {
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     for (name, model) in [("shells", Model::fixtures()), ("mesh", Model::load(&out.join("bunny.ply")).unwrap())] {
         let mut triangles = model.triangles().unwrap();
         let mut bench = Bench::new(Mesh::new(&mut triangles), 256);
@@ -222,9 +222,9 @@ pub fn compare_light(input: Option<&Path>, out: &Path, size: u32, samples: u32) 
 }
 
 #[test]
-#[ignore = "timed scattering field comparison, requires target/chordlight/bunny.ply"]
+#[ignore = "timed scattering field comparison, requires target/rayloom/bunny.ply"]
 fn compare_radiance() {
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     compare_light(None, &out, 768, 256).unwrap();
     compare_light(Some(&out.join("bunny.ply")), &out, 768, 256).unwrap();
 }
@@ -242,7 +242,7 @@ fn radiance_accuracy() {
 
     const SIZE: usize = 768;
     const SAMPLES: usize = 8192;
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     let path = out.join("bunny.ply");
     for input in [None, Some(path.as_path())] {
         let (name, bench, grid) = setup(input, &out, SIZE as u32, 256).unwrap();

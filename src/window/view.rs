@@ -35,7 +35,7 @@ impl View {
         let window = Arc::new(
             events.create_window(
                 Window::default_attributes()
-                    .with_title("Jade")
+                    .with_title("Rayloom")
                     .with_inner_size(LogicalSize::new(size, size))
                     .with_resizable(false),
             )?,
@@ -135,7 +135,7 @@ impl View {
             "Orbit".into()
         };
         self.window.set_title(&format!(
-            "{}  /  {}  ·  {detail}      Tab  renderer     ← →  scene     Space  {}     G  play",
+            "Rayloom  ·  {}  /  {}  ·  {detail}      Tab  renderer     ← →  scene     Space  {}     G  play",
             scene.name,
             c.mode.name(),
             if c.paused { "orbit" } else { "pause" }

@@ -4,7 +4,7 @@ use super::{super::gpu::Timer, *};
 #[test]
 #[ignore = "requires a GPU"]
 fn viewer_frames() {
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     std::fs::create_dir_all(&out).unwrap();
     let timer = Timer::new().unwrap();
     let (device, queue) = (&timer.device, &timer.queue);

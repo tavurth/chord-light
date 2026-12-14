@@ -79,9 +79,9 @@ pub fn compare_transfer(input: Option<&Path>, out: &Path, size: u32, samples: u3
 }
 
 #[test]
-#[ignore = "full transfer comparison, requires target/chordlight/bunny.ply"]
+#[ignore = "full transfer comparison, requires target/rayloom/bunny.ply"]
 fn compare_transfers() {
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     compare_transfer(None, &out, 768, 256).unwrap();
     compare_transfer(Some(&out.join("bunny.ply")), &out, 768, 256).unwrap();
 }
@@ -112,9 +112,9 @@ pub fn orbit(input: Option<&Path>, out: &Path, size: u32, samples: u32) -> Resul
 }
 
 #[test]
-#[ignore = "timed views with one field, requires target/chordlight/bunny.ply"]
+#[ignore = "timed views with one field, requires target/rayloom/bunny.ply"]
 fn orbit_bunny() {
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/chordlight");
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/rayloom");
     orbit(Some(&out.join("bunny.ply")), &out, 768, 256).unwrap();
 }
 

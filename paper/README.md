@@ -1,4 +1,4 @@
-# Publishing Chordlight
+# Publishing Rayloom
 
 This working draft extends preprint v3.1. The [archived preprint](https://zenodo.org/records/25172852)
 and the v1.0.0 release retain the original experiments.
@@ -36,7 +36,7 @@ JPEG copies at quality 91 with 4:4:4 sampling. Use the originals for pixel
 comparisons. The build creates JPEGs only in its temporary directory.
 
 Run `python3 paper/build.py --publication 3.2` to write just
-`target/publication/chordlight-v3.2.pdf` with the preprint label.
+`target/publication/rayloom-v3.2.pdf` with the preprint label.
 This leaves the site PDF, website and citation metadata unchanged.
 
 ## Refresh the web game
@@ -49,7 +49,7 @@ from the repository root. Rustup installs the target once.
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo build --locked --manifest-path web/Cargo.toml --release --target wasm32-unknown-unknown
-cp web/target/wasm32-unknown-unknown/release/chordlight_web.wasm docs/arena.wasm
+cp web/target/wasm32-unknown-unknown/release/rayloom_web.wasm docs/arena.wasm
 node web/test.mjs
 node web/header.test.mjs
 python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
@@ -93,7 +93,7 @@ Appendix R uses `arbitrary_bounds_match_exhaustive_overlap`,
 `simultaneous_edits_reuse_only_stable_addresses` and the ignored GPU
 test `viewer_frames`. The three pictures are the latter test's
 `viewer-generated-0.png` through `viewer-generated-2.png` in
-`target/chordlight`. Each has a matching full-cube control.
+`target/rayloom`. Each has a matching full-cube control.
 
 
 The [prior-art audit](prior-art.md) maps the manuscript's claims to the source and literature.
@@ -113,7 +113,7 @@ Reproduce each series separately from the repository root.
 ```sh
 cargo build --locked --release
 for trial in 1 2 3 4 5; do
-  target/release/chordlight --glass "target/glass-$trial" 768 256
+  target/release/rayloom --glass "target/glass-$trial" 768 256
 done
 cargo test --locked --release glass_ablation -- --ignored --nocapture
 ```
@@ -130,7 +130,7 @@ checks equality of the RGB arrays and secondary counts.
 ### Earlier measurements
 
 The static experiments originate in Cascade through `7d4a29d4`.
-Mirror timings were repeated in Chordlight with the empty room included.
+Mirror timings were repeated in Rayloom with the empty room included.
 The [samples](../docs/arena-samples.csv) contain two rounds of nine
 draws per setting after warmups, rounded to 0.001 ms. The table uses
 the median of the 18 recorded values per setting. These are native draws.
@@ -161,12 +161,12 @@ for Metal completion. They omit simulation, presentation and readback.
   two warmups, with the same camera and secondary limit. The first version
   already skips segments beyond the entire group. The second filters
   individual objects too. In both CSVs rank is sorted within each setting.
-  The CPU run at `cdce50f` used `--segments target/chordlight 256 16`.
+  The CPU run at `cdce50f` used `--segments target/rayloom 256 16`.
 
 ```sh
 cargo build --locked --release --example bake_bunny
-uv run --no-project --with numpy --with scipy python tools/bunny.py target/chordlight/bun_zipper.ply
-target/release/examples/bake_bunny target/chordlight/bun_zipper.ply target/chordlight/rust.sdf
+uv run --no-project --with numpy --with scipy python tools/bunny.py target/rayloom/bun_zipper.ply
+target/release/examples/bake_bunny target/rayloom/bun_zipper.ply target/rayloom/rust.sdf
 ```
 
 | Output | Reproduction test or command | Notes |
@@ -179,8 +179,8 @@ target/release/examples/bake_bunny target/chordlight/bun_zipper.ply target/chord
 | Preview timings | `gpu_preview` | Requires the optional research mesh described in the root README |
 | Arena, facets and torus | `viewer_frames` | Offscreen sRGB images, 768 square |
 | Surface texture | `texture_cost` | Two runs, 18 timed pairs per setting per run after three warmup pairs. The [raw samples](../docs/finish-samples.csv) preserve pair order. The names rabbit, roman and bust correspond to the Stanford Bunny, Marcus Aurelius and Selene. |
-| Directional scattering | `--streams target/chordlight 384` | One warmup and five rotated skies. The [bust samples](../docs/roman-26-streams.csv) show relighting in isolation. |
-| Cloud | `--cloud-gpu target/chordlight 640` with `--features gpu` | Each strip caption is a median of nine individual submissions after the batch trials. The orbit includes the uniform write and uses four warmups and 32 timed submissions. We read back every fourth view outside the timer. |
+| Directional scattering | `--streams target/rayloom 384` | One warmup and five rotated skies. The [bust samples](../docs/roman-26-streams.csv) show relighting in isolation. |
+| Cloud | `--cloud-gpu target/rayloom 640` with `--features gpu` | Each strip caption is a median of nine individual submissions after the batch trials. The orbit includes the uniform write and uses four warmups and 32 timed submissions. We read back every fourth view outside the timer. |
 | Mirror timing | `mirror_cost` | Fixed pose, nine samples after two warmups per setting |
 
 The isolated cloud measurements use the denser experimental field. The game ships
@@ -195,7 +195,7 @@ court again to check that the second volume left the first one unchanged.
 
 See the [implementation guide](../README.md) for full commands and
 error definitions. Run timed tests separately. The comparison jobs
-write into the ignored `target/chordlight/` directory. Select the intended
+write into the ignored `target/rayloom/` directory. Select the intended
 figures explicitly when updating the publication. The optional studio scan stays outside the site. The gallery renders
 credit the Stanford University Computer Graphics Laboratory. Keep
 [Stanford’s terms](../docs/models/LICENSE.txt) with its derived field.

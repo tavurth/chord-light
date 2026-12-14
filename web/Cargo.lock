@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "chordlight-web"
+name = "rayloom-web"
 version = "1.0.0"
 dependencies = [
  "glam",

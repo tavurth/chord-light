@@ -159,11 +159,11 @@ impl Game {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn title(&self) -> String {
         if self.panel.open {
-            return self.panel.title();
+            return format!("Rayloom  ·  {}", self.panel.title());
         }
         let score = self.score();
         let status = if score == 3 { "Clear!" } else { "Gold into the goal" };
-        format!("{status}  ·  {score}/3   J  rabbits   V  statue   T  texture   B  secondary {}   Tab  settings   M  mirrors   WASD  move   Click  kick   G  viewer",self.secondary_limit)
+        format!("Rayloom  ·  {status}  ·  {score}/3   J  rabbits   V  statue   T  texture   B  secondary {}   Tab  settings   M  mirrors   WASD  move   Click  kick   G  viewer",self.secondary_limit)
     }
 
     pub fn advance(&mut self, dt: f32) -> bool {

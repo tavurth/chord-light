@@ -1,7 +1,7 @@
 cff-version: 1.2.0
-message: "If you use Chordlight in your research, please cite the accompanying preprint."
+message: "If you use Rayloom in your research, please cite the accompanying preprint."
 type: software
-title: Chordlight
+title: Rayloom
 authors:
   - family-names: Whitty
     given-names: William Harold

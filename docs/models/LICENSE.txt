@@ -5,11 +5,11 @@ Source: https://graphics.stanford.edu/pub/3Dscanrep/bunny.tar.gz
 Original mesh: bunny/reconstruction/bun_zipper.ply
 Terms: https://graphics.stanford.edu/data/3Dscanrep/ (Please acknowledge)
 
-This file is a derived representation of the Stanford Bunny. Chordlight
+This file is a derived representation of the Stanford Bunny. Rayloom
 closes the scan openings, samples a signed distance field and quantizes
 the result into a 128 x 128 x 128 volume. See examples/bake_bunny.rs.
 
-The cloud volume comes from the same scan. Chordlight perturbs the
+The cloud volume comes from the same scan. Rayloom perturbs the
 distance field into a density and bakes three sky lighting responses
 with eight scattering orders. See src/benchmarks/cloud.rs.
 

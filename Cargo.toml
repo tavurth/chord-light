@@ -1,5 +1,5 @@
 [package]
-name = "chordlight"
+name = "rayloom"
 description = "Light transport experiments in Rust with a real-time mirror arena"
 version = "1.0.0"
 edition = "2021"
