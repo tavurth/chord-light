@@ -1,6 +1,6 @@
 use super::{
     frame::{shader, Uniforms},
-    gallery, Game,
+    gallery, glaze, Game,
 };
 use crate::gpu::screen;
 use wgpu::*;
@@ -45,6 +45,30 @@ impl Court {
             mag_filter: FilterMode::Linear,
             ..Default::default()
         });
+        let tile = device.create_texture_with_data(
+            queue,
+            &TextureDescriptor {
+                label: Some("Cobalt glaze"),
+                size: Extent3d { width: glaze::SIDE, height: glaze::SIDE, depth_or_array_layers: 1 },
+                mip_level_count: glaze::LEVELS,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::R8Unorm,
+                usage: TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            util::TextureDataOrder::LayerMajor,
+            &glaze::tile(),
+        );
+        let tile_view = tile.create_view(&Default::default());
+        let repeat = device.create_sampler(&SamplerDescriptor {
+            address_mode_u: AddressMode::Repeat,
+            address_mode_v: AddressMode::Repeat,
+            min_filter: FilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            mipmap_filter: MipmapFilterMode::Linear,
+            ..Default::default()
+        });
         let group = device.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout: &pipeline.get_bind_group_layout(0),
@@ -52,6 +76,8 @@ impl Court {
                 BindGroupEntry { binding: 0, resource: state.as_entire_binding() },
                 BindGroupEntry { binding: 1, resource: BindingResource::TextureView(&view) },
                 BindGroupEntry { binding: 2, resource: BindingResource::Sampler(&sampler) },
+                BindGroupEntry { binding: 3, resource: BindingResource::TextureView(&tile_view) },
+                BindGroupEntry { binding: 4, resource: BindingResource::Sampler(&repeat) },
             ],
         });
         Self { pipeline, group, state }

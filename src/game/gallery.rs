@@ -35,22 +35,31 @@ pub(super) struct Statue {
     pub centre: Vec3,
     pub size: f32,
     pub yaw: f32,
-    pub ior: f32, // zero denotes jade
+    pub finish: Finish,
 }
 
-const fn statue(x: f32, z: f32, size: f32, yaw: f32, ior: f32) -> Statue {
+#[derive(Clone, Copy)]
+pub(super) enum Finish {
+    Jade,
+    Painted,
+    Glass(f32),
+}
+
+use Finish::*;
+
+const fn statue(x: f32, z: f32, size: f32, yaw: f32, finish: Finish) -> Statue {
     // The scan spans 118 of the 128 texels vertically. Seat the feet just below the floor.
-    Statue { centre: Vec3::new(x, size * 0.45, DOOR + z), size, yaw, ior }
+    Statue { centre: Vec3::new(x, size * 0.45, DOOR + z), size, yaw, finish }
 }
 
 pub(super) const STATUES: [Statue; 7] = [
-    statue(-4.85, 4.4, 4.6, -3.05, 0.),
-    statue(4.9, 4.7, 4.9, -1.55, 1.46),
-    statue(-5.15, 10., 4.4, -3.75, 1.33),
-    statue(0., 10.7, 6.5, -2.82, 0.),
-    statue(5.35, 10., 4.25, -0.8, 0.),
-    statue(-4.2, 15.25, 4.5, -2.85, 0.),
-    statue(4.1, 15.25, 4.65, -1.9, 1.67),
+    statue(-4.85, 4.4, 4.6, -3.05, Jade),
+    statue(4.9, 4.7, 4.9, -1.55, Glass(1.46)),
+    statue(-5.15, 10., 4.4, -3.75, Glass(1.33)),
+    statue(0., 10.7, 6.5, -2.82, Painted),
+    statue(5.35, 10., 4.25, -0.8, Jade),
+    statue(-4.2, 15.25, 4.5, -2.85, Jade),
+    statue(4.1, 15.25, 4.65, -1.9, Glass(1.67)),
 ];
 
 // Same texel centres and trilinear interpolation as textureSampleLevel.

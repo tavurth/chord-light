@@ -60,12 +60,37 @@ fn gallery_hit(o: vec3f, d: vec3f, previous: Hit, wall: f32) -> Hit {
     return best;
 }
 
+@group(0) @binding(3) var pigment: texture_2d<f32>;
+@group(0) @binding(4) var tiled: sampler;
+
+// Object-space triplanar mapping keeps the pattern fixed through mirrors.
+// Estimate the footprint explicitly because neighbouring rays may hit different objects.
+fn glaze(q: vec3f, normal: vec3f, travel: f32, size: f32) -> vec3f {
+    let uv = q*3.8;
+    let n2 = normal*normal;
+    let n4 = n2*n2;
+    let weight = n4*n4;
+    let footprint = 1.66*travel/(size*game.eye.w);
+    let level = log2(max(1.0,footprint*3.8*f32(textureDimensions(pigment).x)));
+    let ink = vec3f(textureSampleLevel(pigment,tiled,uv.zy,level).r,
+                    textureSampleLevel(pigment,tiled,uv.xz,level).r,
+                    textureSampleLevel(pigment,tiled,uv.xy,level).r);
+    let coverage = dot(ink,weight)/dot(weight,vec3f(1.0));
+    return mix(vec3f(1.0,0.95,0.84),vec3f(0.008,0.046,0.37),coverage);
+}
+
 // Estimate the in-scattered light for jade and for terminal secondary hits.
-fn stone_light(p: vec3f, d: vec3f, id: u32) -> vec3f {
+fn stone_light(p: vec3f, d: vec3f, id: u32, travel: f32) -> vec3f {
     let s = game.statues[id-MAX_BALLS-1u];
     let q = local_dir(s,p-s.centre.xyz)/s.centre.w;
-    let n = gradient(s,q);
-    let tint = select(vec3f(0.045,0.68,0.36),vec3f(0.40,0.73,0.79),s.material.z>0.0);
+    return shade_stone(p,d,s,q,gradient(s,q),travel);
+}
+
+fn shade_stone(p: vec3f, d: vec3f, s: Statue, q: vec3f, n: vec3f, travel: f32) -> vec3f {
+    var tint = select(vec3f(0.045,0.68,0.36),vec3f(0.40,0.73,0.79),s.material.z>0.0);
+    if s.material.z<0.0 {
+        tint = glaze(q,local_dir(s,n),travel,s.centre.w);
+    }
     let key = normalize(vec3f(-0.48,0.78,-0.39));
     let occlusion = clamp(field(q+local_dir(s,n)*0.055)*18.0,0.15,1.0);
     let front = tint*(0.17+0.59*max(dot(n,key),0.0)+spill(p,n,0.64));
@@ -75,7 +100,7 @@ fn stone_light(p: vec3f, d: vec3f, id: u32) -> vec3f {
     return (front+back+LAMP*0.36*sheen)*occlusion*smoothstep(-0.15,0.38,p.y);
 }
 
-fn statue_light(p: vec3f, d: vec3f, id: u32) -> vec3f {
+fn statue_light(p: vec3f, d: vec3f, id: u32, travel: f32) -> vec3f {
     let s = game.statues[id-MAX_BALLS-1u];
     let size = s.centre.w;
     let q = local_dir(s,p-s.centre.xyz)/size;
@@ -84,9 +109,9 @@ fn statue_light(p: vec3f, d: vec3f, id: u32) -> vec3f {
     let reflection = bounce(p+n*(size*0.002),r,MAX_BALLS);
     let ior = s.material.z;
     let edge = pow(1.0-clamp(-dot(n,d),0.0,1.0),5.0);
-    if ior==0.0 {
+    if ior<=0.0 {
         let spec = pow(max(dot(r,normalize(vec3f(-0.48,0.78,-0.39))),0.0),100.0);
-        return mix(stone_light(p,d,id),reflection,0.11+0.79*edge)+LAMP*spec;
+        return mix(shade_stone(p,d,s,q,n,travel),reflection,0.11+0.79*edge)+LAMP*spec;
     }
     // Walk the actual interior to the far interface. Reflect internally if
     // the exit is above the critical angle, with a finite work budget.

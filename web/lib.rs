@@ -24,15 +24,17 @@ enum KeyCode {
     KeyR,
     KeyJ,
     KeyB,
+    KeyT,
 }
 use KeyCode::*;
 const KEYS: &[KeyCode] = &[
-    KeyW, KeyA, KeyS, KeyD, ArrowUp, ArrowLeft, ArrowDown, ArrowRight, ShiftLeft, Space, KeyM, KeyN, KeyR, KeyJ, KeyB,
+    KeyW, KeyA, KeyS, KeyD, ArrowUp, ArrowLeft, ArrowDown, ArrowRight, ShiftLeft, Space, KeyM, KeyN, KeyR, KeyJ, KeyB, KeyT,
 ];
 
 thread_local! {
     static GAME: RefCell<Game> = RefCell::new(Game::default());
     static FRAME: RefCell<frame::Uniforms> = RefCell::new(frame::EMPTY);
+    static TILE: Vec<u8> = game::glaze::tile();
     static SHADER: String = format!("{}\n{}", include_str!("../src/gpu/screen.wgsl"), frame::shader());
 }
 
@@ -43,6 +45,23 @@ pub fn field_ptr() -> *mut u8 {
 #[no_mangle]
 pub fn field_size() -> usize {
     game::gallery::SIZE
+}
+
+#[no_mangle]
+pub fn tile_ptr() -> *const u8 {
+    TILE.with(|tile| tile.as_ptr())
+}
+#[no_mangle]
+pub fn tile_size() -> u32 {
+    game::glaze::SIDE
+}
+#[no_mangle]
+pub fn tile_levels() -> u32 {
+    game::glaze::LEVELS
+}
+#[no_mangle]
+pub fn textured() -> bool {
+    GAME.with_borrow(|g| g.textured)
 }
 
 #[no_mangle]

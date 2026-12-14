@@ -228,6 +228,38 @@ fn offscreen(device: &wgpu::Device, queue: &wgpu::Queue, size: u32) -> (Court, w
 }
 
 #[test]
+#[ignore = "times the same gallery camera with and without pigment"]
+fn texture_cost() {
+    let timer = crate::gpu::Timer::new().unwrap();
+    let (device, queue) = (&timer.device, &timer.queue);
+    let size = 1536;
+    let (court, target) = offscreen(device, queue, size);
+    let mut game = Game::default();
+    game.key(KeyCode::KeyJ, true);
+    for limit in [2, 6] {
+        game.secondary_limit = limit;
+        let mut samples = [[0.; 18]; 2];
+        for round in 0..21 {
+            for j in 0..2 {
+                let i = (round + j) % 2;
+                game.textured = i == 1;
+                let start = std::time::Instant::now();
+                court.draw(device, queue, &target, size, &game);
+                device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+                if round >= 3 {
+                    samples[i][round - 3] = start.elapsed().as_secs_f64() * 1e3;
+                }
+            }
+        }
+        for (label, mut times) in ["jade", "painted"].iter().zip(samples) {
+            println!("{limit} secondary {label} samples {times:.3?}");
+            times.sort_by(f64::total_cmp);
+            println!("{label} median {:.3} ms", (times[8] + times[9]) / 2.);
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires a GPU, times a fixed pose without presentation"]
 fn gallery_cost() {
     let timer = crate::gpu::Timer::new().unwrap();
@@ -240,6 +272,7 @@ fn gallery_cost() {
     games[2].look((-525., 0.));
     for limit in [2, 4, 6] {
         for game in &mut games {
+            game.textured = false;
             game.secondary_limit = limit;
         }
         let mut times = [[0.; 11]; 3];

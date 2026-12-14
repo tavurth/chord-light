@@ -3,6 +3,7 @@ mod arena;
 mod camera;
 pub(crate) mod frame;
 pub(crate) mod gallery;
+pub(crate) mod glaze;
 mod lights;
 mod panel;
 mod physics;
@@ -38,6 +39,7 @@ pub(super) struct Game {
     mirrors: bool,
     bounces: u32,
     pub(crate) secondary_limit: u32,
+    pub(crate) textured: bool,
 }
 
 impl Default for Game {
@@ -61,6 +63,7 @@ impl Game {
             mirrors: false,
             bounces: 6,
             secondary_limit: 2,
+            textured: true,
         }
     }
 
@@ -107,6 +110,10 @@ impl Game {
     }
 
     pub fn key(&mut self, key: KeyCode, down: bool) {
+        if key == KeyCode::KeyT && down {
+            self.textured = !self.textured;
+            return;
+        }
         if key == KeyCode::KeyB && down {
             self.secondary_limit = self.secondary_limit % 6 + 2;
             return;
@@ -145,7 +152,7 @@ impl Game {
         }
         let score = self.score();
         let status = if score == 3 { "Clear!" } else { "Gold into the goal" };
-        format!("{status}  ·  {score}/3   J  rabbits   B  secondary {}   Tab  settings   M  mirrors   WASD  move   Click  kick   G  viewer",self.secondary_limit)
+        format!("{status}  ·  {score}/3   J  rabbits   T  texture   B  secondary {}   Tab  settings   M  mirrors   WASD  move   Click  kick   G  viewer",self.secondary_limit)
     }
 
     pub fn advance(&mut self, dt: f32) -> bool {

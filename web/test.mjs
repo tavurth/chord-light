@@ -17,6 +17,14 @@ assert.equal(data.length,g.field_size()**3);
 const fieldPtr = g.field_ptr();
 new Uint8Array(g.memory.buffer,fieldPtr,data.length).set(data);
 const start = frame();
+assert.equal(g.textured(),1);
+g.key(15,1); // T
+assert.equal(g.textured(),0);
+assert.equal(frame().filter((v,i) => v!==start[i]).length,1);
+g.key(15,0);
+assert.equal(g.textured(),0);
+g.key(15,1);
+assert.deepEqual(frame(),start);
 for (const expected of [4,6,2]) {
   g.key(14,1); // B
   assert.equal(g.secondary_limit(),expected);

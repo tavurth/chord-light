@@ -44,7 +44,12 @@ impl Game {
         }
         for (i, s) in gallery::STATUES.iter().enumerate() {
             data[STATUE_OFFSET + 2 * i] = s.centre.extend(s.size).to_array();
-            data[STATUE_OFFSET + 2 * i + 1] = [s.yaw.cos(), s.yaw.sin(), s.ior, gallery::RADIUS * s.size];
+            let material = match s.finish {
+                gallery::Finish::Glass(ior) => ior,
+                gallery::Finish::Painted if self.textured => -1.,
+                _ => 0.,
+            };
+            data[STATUE_OFFSET + 2 * i + 1] = [s.yaw.cos(), s.yaw.sin(), material, gallery::RADIUS * s.size];
         }
         data
     }

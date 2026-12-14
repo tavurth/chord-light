@@ -49,7 +49,15 @@ function setup(mode,{touch=false,dpr=1}={}) {
     addEventListener:noop, createTexture:() => ({createView:noop}), createSampler:noop, createShaderModule:noop, createBuffer:noop, createBindGroup:noop,
     createRenderPipelineAsync:async () => ({getBindGroupLayout:noop}),
     queue:{
-      writeTexture(_,data,layout,size) {
+      writeTexture({mipLevel},data,layout,size) {
+        if (mipLevel !== undefined) {
+          const side = 256 >> mipLevel;
+          assert.equal(data.length,side*side);
+          assert.equal(layout.bytesPerRow,side);
+          assert.deepEqual([...size],[side,side]);
+          state.mips = (state.mips ?? 0) + 1;
+          return;
+        }
         assert.equal(data.length,128**3);
         assert.equal(layout.bytesPerRow,128);
         assert.equal(size[2],128);
@@ -161,6 +169,11 @@ assert.equal(mobile.frame[22],64);
 mobile.elements.secondary.onclick();
 mobile.elements.gallery.onclick(tap);
 mobile.tick(60);
+assert.equal(mobile.mips,9);
+assert.equal(mobile.elements.texture.textContent,'Texture on');
+mobile.elements.texture.onclick();
+mobile.tick(70);
+assert.equal(mobile.elements.texture.textContent,'Texture off');
 assert.equal(mobile.frame.at(-1),4);
 assert.equal(mobile.elements.secondary.textContent,'Secondary 4');
 assert.ok(mobile.frame[2] > 27 && mobile.frame[6] > 0);

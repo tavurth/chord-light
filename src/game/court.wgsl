@@ -9,7 +9,7 @@ struct Orb {
 }
 struct Statue {
     centre: vec4f, // position, box width
-    material: vec4f, // yaw cosine and sine, IOR (0 for jade), enclosing radius
+    material: vec4f, // yaw cosine and sine, IOR (0 jade, -1 painted), enclosing radius
 }
 struct Game {
     eye: vec4f,

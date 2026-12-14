@@ -81,7 +81,11 @@ fn viewer_frames() {
     assert!(deep != six, "changing the bounce limit should change reflections");
     mirrored.key(KeyCode::KeyJ, true);
     court.draw(device, queue, &target, size, &mirrored);
+    let painted = save("painted");
+    mirrored.key(KeyCode::KeyT, true);
+    court.draw(device, queue, &target, size, &mirrored);
     let gallery = save("gallery");
+    assert_ne!(painted, gallery);
     assert_ne!(six, gallery);
     mirrored.key(KeyCode::KeyW, true);
     for _ in 0..7 {

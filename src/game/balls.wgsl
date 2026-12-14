@@ -35,7 +35,7 @@ fn bounce(p: vec3f, d: vec3f, skip: u32) -> vec3f {
         return path.emission + path.gain * value;
     }
     if path.hit.index > MAX_BALLS {
-        return path.emission + path.gain*stone_light(path.p,path.d,path.hit.index);
+        return path.emission + path.gain*stone_light(path.p,path.d,path.hit.index,path.distance);
     }
     if path.gain.x == 0.0 { return path.emission; }
     return path.emission + path.gain * room(path.p,0.026);
@@ -134,7 +134,7 @@ fn floor_light(p: vec3f, ray: vec3f, aa: f32) -> vec3f {
     if path.hit.index < MAX_BALLS {
         rgb = sphere(path.p,path.d,path.hit);
     } else if path.hit.index > MAX_BALLS {
-        rgb = statue_light(path.p,path.d,path.hit.index);
+        rgb = statue_light(path.p,path.d,path.hit.index,path.distance);
     } else if path.gain.x>0.0 {
         let aa = max(0.001,path.distance*0.86/size);
         if path.p.y<0.0002 { rgb = floor_light(path.p,path.d,aa); }
