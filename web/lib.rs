@@ -42,7 +42,7 @@ thread_local! {
 }
 
 // JS copies the sparse file in and uploads the decoded volume once.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn cloud_input(len: usize) -> *mut u8 {
     CLOUD.with_borrow_mut(|data| {
         data.resize(len, 0);
@@ -50,7 +50,7 @@ pub fn cloud_input(len: usize) -> *mut u8 {
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn cloud_decode() -> *const u8 {
     CLOUD.with_borrow_mut(|data| {
         let Some((volume, support)) = game::clouds::unpack(data) else { return std::ptr::null() };
@@ -60,59 +60,59 @@ pub fn cloud_decode() -> *const u8 {
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn cloud_release() {
     CLOUD.with_borrow_mut(|data| *data = Vec::new());
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn field_ptr() -> *mut u8 {
     game::gallery::upload_ptr()
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn field_size() -> usize {
     game::gallery::SIZE
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn tile_ptr() -> *const u8 {
     TILE.with(|tile| tile.as_ptr())
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn tile_size() -> u32 {
     game::glaze::SIDE
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn tile_levels() -> u32 {
     game::glaze::LEVELS
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn subject() -> usize {
     GAME.with_borrow(|g| g.subject)
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn field_count() -> usize {
     game::gallery::MODELS
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn textured() -> bool {
     GAME.with_borrow(|g| g.textured)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn shader() -> *const u8 {
     SHADER.with(|s| s.as_ptr())
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn shader_len() -> usize {
     SHADER.with(|s| s.len())
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn frame_len() -> usize {
     std::mem::size_of::<frame::Uniforms>()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn draw(dt: f32, width: u32, height: u32) -> *const frame::Uniforms {
     GAME.with_borrow_mut(|g| {
         g.advance(dt);
@@ -123,36 +123,36 @@ pub fn draw(dt: f32, width: u32, height: u32) -> *const frame::Uniforms {
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn set_balls(count: usize) {
     GAME.with_borrow_mut(|g| g.set_balls(count));
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn set_bounces(count: u32) {
     GAME.with_borrow_mut(|g| g.set_bounces(count));
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn key(index: usize, down: bool) {
     if let Some(&key) = KEYS.get(index) {
         GAME.with_borrow_mut(|g| g.key(key, down));
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn release() {
     GAME.with_borrow_mut(Game::release);
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn secondary_limit() -> u32 {
     GAME.with_borrow(|g| g.secondary_limit)
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn score() -> usize {
     GAME.with_borrow(Game::score)
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn look(dx: f64, dy: f64) {
     GAME.with_borrow_mut(|g| {
         if !g.panel.open {
@@ -160,14 +160,14 @@ pub fn look(dx: f64, dy: f64) {
         }
     });
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn panel(open: bool) {
     GAME.with_borrow_mut(|g| {
         g.release();
         g.panel.open = open;
     });
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub fn pointer(x: f32, y: f32, button: i32) -> bool {
     GAME.with_borrow_mut(|g| {
         if g.panel.open {

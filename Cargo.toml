@@ -2,7 +2,7 @@
 name = "rayloom"
 description = "Light transport experiments in Rust with a real-time mirror arena"
 version = "1.0.0"
-edition = "2021"
+edition = "2024"
 license = "MIT"
 publish = false
 
